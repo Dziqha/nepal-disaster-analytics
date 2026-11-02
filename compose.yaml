@@ -1,0 +1,91 @@
+name: nepal-bigdata
+
+services:
+  namenode:
+    build:
+      context: ./containers/hadoop
+      dockerfile: Dockerfile
+    image: localhost/nepal-hadoop:3.3.6
+    hostname: namenode
+    container_name: nepal-namenode
+    environment:
+      HDFS_ROLE: namenode
+    volumes:
+      - ${HOME}/.local/share/nepal-bigdata/cluster/namenode:/hadoop/name
+      - ${HOME}/.local/share/nepal-bigdata/cluster/namenode-tmp:/hadoop/tmp
+      - ./containers/hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./containers/hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9870:9870"
+    networks:
+      - nepal-net
+
+  datanode1:
+    image: localhost/nepal-hadoop:3.3.6
+    hostname: datanode1
+    container_name: nepal-datanode1
+    environment:
+      HDFS_ROLE: datanode
+    volumes:
+      - ${HOME}/.local/share/nepal-bigdata/cluster/datanode1:/hadoop/data
+      - ${HOME}/.local/share/nepal-bigdata/cluster/datanode1-tmp:/hadoop/tmp
+      - ./containers/hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./containers/hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    ports:
+      - "127.0.0.1:9864:9864"
+    networks:
+      - nepal-net
+    depends_on:
+      - namenode
+
+  datanode2:
+    image: localhost/nepal-hadoop:3.3.6
+    hostname: datanode2
+    container_name: nepal-datanode2
+    environment:
+      HDFS_ROLE: datanode
+    volumes:
+      - ${HOME}/.local/share/nepal-bigdata/cluster/datanode2:/hadoop/data
+      - ${HOME}/.local/share/nepal-bigdata/cluster/datanode2-tmp:/hadoop/tmp
+      - ./containers/hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./containers/hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+    ports:
+      - "127.0.0.1:9865:9864"
+    networks:
+      - nepal-net
+    depends_on:
+      - namenode
+
+  spark:
+    build:
+      context: ./containers/spark
+      dockerfile: Dockerfile
+    image: localhost/nepal-spark:3.5.9-iceberg-1.10.2
+    hostname: spark
+    container_name: nepal-spark
+    environment:
+      HADOOP_CONF_DIR: /opt/hadoop-conf
+      SPARK_HOME: /opt/spark
+      PYSPARK_PYTHON: python3
+      PYSPARK_DRIVER_PYTHON: python3
+    volumes:
+      - .:/workspace
+      - ${HOME}/.local/share/nepal-bigdata/spark-tmp:/tmp/spark
+      - ./containers/hadoop/conf/core-site.xml:/opt/hadoop-conf/core-site.xml:ro
+      - ./containers/hadoop/conf/hdfs-site.xml:/opt/hadoop-conf/hdfs-site.xml:ro
+      - ./containers/spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+    working_dir: /workspace
+    ports:
+      - "127.0.0.1:4040:4040"
+    networks:
+      - nepal-net
+    depends_on:
+      - namenode
+      - datanode1
+      - datanode2
+    command: ["sleep", "infinity"]
+
+networks:
+  nepal-net:
+    driver: bridge

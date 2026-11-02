@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+output/logs/*
+output/analytics/
+output/evidence/
+*.log
+*.tmp
+.DS_Store
+spark-warehouse/
+metastore_db/
+derby.log
+
+Nepal Landslide and Flood Historical Data.csv
+data/raw/
+data/external/*.geojson
+
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks

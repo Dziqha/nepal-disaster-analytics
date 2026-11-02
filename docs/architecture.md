@@ -1,0 +1,63 @@
+# Arsitektur Sistem
+
+## Komponen
+
+| Komponen | Peran | Implementasi |
+|---|---|---|
+| HDFS | Penyimpanan terdistribusi | 1 NameNode, 2 DataNode, replication 2 |
+| Apache Spark | Komputasi dan SQL | Spark 3.5.9, PySpark, `local[4]` |
+| Apache Iceberg | Table format dan metadata | Runtime 1.10.2, Hadoop catalog |
+| Parquet | Format file kolumnar | `write.format.default=parquet` |
+| LocalBoundaries | Batas district dan provinsi untuk peta | GeoJSON eksternal, CC BY 4.0 |
+| Podman | Isolasi service | Rootless container, network `nepal-net` |
+
+## Alur Data
+
+```text
+CSV lokal
+  -> /data/raw/nepal_disaster.csv (HDFS)
+  -> Spark membaca CSV dari HDFS
+  -> iceberg.nepal.raw_events (Iceberg, 210.197 baris)
+  -> deduplikasi grain (event_date, district, event_type)
+  -> iceberg.nepal.curated_events (Iceberg, 2.365 event)
+  -> analitik dan visualisasi
+  -> events_by_district.csv + events_by_year_month.csv
+  -> events_by_district_year.csv + active_districts_by_year.csv
+  -> GeoJSON batas district dan provinsi
+  -> peta choropleth dan 10 figure lanjutan
+```
+
+`raw_events` mempertahankan seluruh baris mentah untuk audit. `curated_events` adalah grain event unik dan menjadi dasar analitik. Pemisahan ini mencegah angka baris mentah disalahartikan sebagai jumlah kejadian.
+
+## Peta dan Figure Lanjutan
+
+Agregasi district, tahun-bulan, district-tahun, dan district aktif dibuat oleh Spark. GeoJSON batas district dan provinsi disimpan di `data/external/` dan tidak diunggah ke HDFS karena hanya dipakai untuk visualisasi. Job `jobs/make_district_map.py` mencocokkan 77 district, memvalidasi jumlah event, lalu membuat peta dengan `matplotlib` tanpa dependensi GeoPandas.
+
+Job `jobs/make_advanced_figures.py` membuat 10 figure lanjutan: heatmap tahun-bulan, heatmap district-tahun, Pareto, scatter Landslide-Flood, seri peta tahunan, peta provinsi, peta dominasi, peta share Landslide, district aktif, dan dashboard kualitas. Job ini memvalidasi 77/77 district, 7/7 provinsi, total 2.365 event pada setiap agregasi, serta menangani polygon provinsi yang memiliki interior ring. Output validasi disimpan di `output/analytics/advanced_figures_validation.json`.
+
+Batas berasal dari LocalBoundaries/Open Knowledge Nepal dengan lisensi CC BY 4.0. Peta dan figure ini deskriptif dan tidak memiliki koordinat titik kejadian, sehingga tidak boleh disebut peta risiko.
+
+## Peran Iceberg
+
+Iceberg menyimpan metadata tabel, skema, partisi, snapshot, dan file manifest. Data fisik tetap berupa file Parquet di HDFS. Partisi memakai transform `years(event_date)` sehingga pemilihan partisi tidak bergantung pada nama kolom tambahan.
+
+Hadoop catalog dipakai karena seluruh metadata dan warehouse berada di HDFS. Nama katalog adalah `iceberg`, database `nepal`, dan warehouse root `hdfs://namenode:9000/warehouse`; nama katalog sengaja dibedakan dari nama database agar identifier seperti `nepal.raw_events` tidak dianggap sebagai katalog `nepal`.
+
+Tidak ada database katalog eksternal dan Iceberg tidak memakai Hive Metastore. Spark session catalog dijalankan `in-memory` agar tidak membuat Derby metastore di filesystem NTFS.
+
+## Multi-Node
+
+Ketiga service HDFS berjalan sebagai container terpisah pada network yang sama:
+
+- `namenode` menyimpan metadata dan mengoordinasikan blok.
+- `datanode1` dan `datanode2` menyimpan replica blok.
+- Replication factor 2 memungkinkan pembuktian dua lokasi replica melalui `hdfs fsck`.
+
+Ini adalah multi-node logis pada satu host. Jika tugas mengharuskan node fisik atau VM terpisah, arsitektur harus dipindahkan ke beberapa mesin dan konfigurasi alamat harus disesuaikan.
+
+## Batasan Desain
+
+- Tidak ada High Availability NameNode.
+- Tidak ada YARN atau ResourceManager.
+- Spark berjalan lokal di container, bukan cluster Spark multi-worker.
+- Fokus proyek adalah integrasi HDFS, Iceberg, Parquet, dan Spark, bukan benchmarking performa.
