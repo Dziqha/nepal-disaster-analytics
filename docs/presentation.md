@@ -109,8 +109,8 @@ Keduanya memakai `format-version=2`, Parquet, dan partisi `years(event_date)`.
 
 ## Slide 8 - Hasil Komposisi dan Tahun
 
-- Landslide: 1.276 event (53,96%).
-- Flood: 1.089 event (46,04%).
+- Landslide: 1.276 event (53,95%).
+- Flood: 1.089 event (46,05%).
 - Total: 2.365 event.
 
 | Tahun | Landslide | Flood | Total |

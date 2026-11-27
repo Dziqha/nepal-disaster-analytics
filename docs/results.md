@@ -31,8 +31,8 @@ Satu kejadian dapat direpresentasikan oleh banyak baris karena setiap baris memb
 
 | Tipe | Event | Persentase |
 |---|---:|---:|
-| Landslide | 1.276 | 53,96% |
-| Flood | 1.089 | 46,04% |
+| Landslide | 1.276 | 53,95% |
+| Flood | 1.089 | 46,05% |
 | Total | 2.365 | 100% |
 
 ![Event per tipe](../output/figures/events_by_type.png)
