@@ -23,8 +23,11 @@ CSV lokal
   -> analitik dan visualisasi
   -> events_by_district.csv + events_by_year_month.csv
   -> events_by_district_year.csv + active_districts_by_year.csv
+  -> district_seasonality.csv + temperature_monthly.csv (diagnostik)
+  -> forecast_monthly.csv + forecast_metrics.json (prediktif, ilustratif)
   -> GeoJSON batas district dan provinsi
-  -> peta choropleth dan 10 figure lanjutan
+  -> peta choropleth dan 11 figure lanjutan
+  -> dashboard interaktif Plotly (satu file HTML)
 ```
 
 `raw_events` mempertahankan seluruh baris mentah untuk audit. `curated_events` adalah grain event unik dan menjadi dasar analitik. Pemisahan ini mencegah angka baris mentah disalahartikan sebagai jumlah kejadian.
@@ -33,9 +36,19 @@ CSV lokal
 
 Agregasi district, tahun-bulan, district-tahun, dan district aktif dibuat oleh Spark. GeoJSON batas district dan provinsi disimpan di `data/external/` dan tidak diunggah ke HDFS karena hanya dipakai untuk visualisasi. Job `jobs/make_district_map.py` mencocokkan 77 district, memvalidasi jumlah event, lalu membuat peta dengan `matplotlib` tanpa dependensi GeoPandas.
 
-Job `jobs/make_advanced_figures.py` membuat 10 figure lanjutan: heatmap tahun-bulan, heatmap district-tahun, Pareto, scatter Landslide-Flood, seri peta tahunan, peta provinsi, peta dominasi, peta share Landslide, district aktif, dan dashboard kualitas. Job ini memvalidasi 77/77 district, 7/7 provinsi, total 2.365 event pada setiap agregasi, serta menangani polygon provinsi yang memiliki interior ring. Output validasi disimpan di `output/analytics/advanced_figures_validation.json`.
+Job `jobs/make_advanced_figures.py` membuat 11 figure lanjutan: heatmap tahun-bulan, heatmap district-tahun, Pareto, scatter Landslide-Flood, seri peta tahunan, peta provinsi, peta dominasi, peta share Landslide, district aktif, konsentrasi musiman per district, dan dashboard kualitas. Job ini memvalidasi 77/77 district, 7/7 provinsi, total 2.365 event pada setiap agregasi, serta menangani polygon provinsi yang memiliki interior ring. Output validasi disimpan di `output/analytics/advanced_figures_validation.json`.
 
 Batas berasal dari LocalBoundaries/Open Knowledge Nepal dengan lisensi CC BY 4.0. Peta dan figure ini deskriptif dan tidak memiliki koordinat titik kejadian, sehingga tidak boleh disebut peta risiko.
+
+## Diagnostik, Forecast, dan Dashboard
+
+`jobs/run_analytics.py` juga menghitung diagnostik non-kausal: musiman per district (`district_seasonality.csv`) dan asosiasi suhu (`temperature_monthly.csv`, `temperature_association.json`). Curah hujan tidak dipakai karena seluruh kolom bernilai nol.
+
+`jobs/run_forecast.py` menjalankan Holt-Winters (statsmodels) dengan baseline seasonal naive, memilih model lewat MAE backtest, lalu menulis `forecast_monthly.csv`, `forecast_metrics.json`, dan `forecast_monthly.png`. Forecast 2020 bersifat ilustratif.
+
+`jobs/make_interactive_dashboard.py` merakit satu file HTML Plotly standalone dari CSV/JSON analitik dan GeoJSON district. Dashboard mengikuti alur Shneiderman (overview → zoom/filter → detail on-demand) dan menyematkan plotly.js inline agar dapat dibuka offline. Output: `output/figures/interactive_dashboard.html` dan `dashboard_validation.json`.
+
+Semua job analitik hanya membaca hasil Spark/Iceberg dan tidak menulis ke HDFS. Metodologi lengkap ada di `docs/analytics-methods.md`.
 
 ## Peran Iceberg
 

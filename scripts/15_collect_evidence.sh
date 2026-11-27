@@ -51,6 +51,22 @@ if [ -f "${PROJECT_ROOT}/output/analytics/advanced_figures_validation.json" ]; t
     "${EVIDENCE_DIR}/advanced_figures_validation.json"
 fi
 
+for artifact in \
+  forecast_metrics.json \
+  forecast_validation.json \
+  temperature_association.json \
+  dashboard_validation.json; do
+  if [ -f "${PROJECT_ROOT}/output/analytics/${artifact}" ]; then
+    cp "${PROJECT_ROOT}/output/analytics/${artifact}" "${EVIDENCE_DIR}/${artifact}"
+  fi
+done
+
+for logfile in run_forecast.log make_interactive_dashboard.log; do
+  if [ -f "${PROJECT_ROOT}/output/logs/${logfile}" ]; then
+    cp "${PROJECT_ROOT}/output/logs/${logfile}" "${EVIDENCE_DIR}/${logfile}"
+  fi
+done
+
 if [ -f "${PROJECT_ROOT}/output/logs/make_advanced_figures.log" ]; then
   cp "${PROJECT_ROOT}/output/logs/make_advanced_figures.log" \
     "${EVIDENCE_DIR}/make_advanced_figures.log"
@@ -75,8 +91,17 @@ if [ -f "${PROJECT_ROOT}/output/figures/data_quality_dashboard.png" ]; then
     "${PROJECT_ROOT}/output/figures/district_dominant_type_map.png" \
     "${PROJECT_ROOT}/output/figures/district_landslide_share_map.png" \
     "${PROJECT_ROOT}/output/figures/active_districts_by_year.png" \
+    "${PROJECT_ROOT}/output/figures/district_monsoon_share.png" \
+    "${PROJECT_ROOT}/output/figures/temperature_vs_events.png" \
+    "${PROJECT_ROOT}/output/figures/forecast_monthly.png" \
     "${PROJECT_ROOT}/output/figures/data_quality_dashboard.png" \
     > "${EVIDENCE_DIR}/advanced_figure_outputs.txt"
+fi
+
+if [ -f "${PROJECT_ROOT}/output/figures/interactive_dashboard.html" ]; then
+  stat -c '%n %s bytes' \
+    "${PROJECT_ROOT}/output/figures/interactive_dashboard.html" \
+    > "${EVIDENCE_DIR}/dashboard_output.txt"
 fi
 
 podman exec nepal-spark spark-sql -e \

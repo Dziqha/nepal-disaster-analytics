@@ -26,7 +26,25 @@ Catatan: sebutkan bahwa proyek berfokus pada integrasi penyimpanan terdistribusi
 
 Catatan: hindari klaim risiko atau kausalitas sejak awal.
 
-## Slide 3 - Arsitektur
+## Slide 3 - Kerangka Analitik dan Visualisasi
+
+**Tujuh jenis analitik**
+
+- Deskriptif: apa yang terjadi -> komposisi tipe, waktu, district.
+- Spasial: di mana -> peta district dan provinsi.
+- Diagnostik: mengapa (asosiasi) -> musiman dan suhu, non-kausal.
+- Prediktif: apa yang mungkin terjadi -> Holt-Winters ilustratif.
+- Preskriptif, real-time, teks: tidak diterapkan karena data tidak mendukung.
+
+**Prinsip visualisasi**
+
+- Cleveland & McGill: panjang/posisi untuk nilai kuantitatif; warna hanya penguat.
+- Shneiderman: overview -> zoom/filter -> detail on-demand.
+- Storytelling: judul sebagai kesimpulan, anotasi, garis acuan, catatan batas.
+
+Catatan: detail lengkap ada di `docs/analytics-methods.md`.
+
+## Slide 4 - Arsitektur
 
 ```text
 CSV -> HDFS /data/raw
@@ -46,7 +64,7 @@ CSV -> HDFS /data/raw
 - Spark membaca CSV dari HDFS, menulis tabel Iceberg, dan menjalankan SQL analitik.
 - Iceberg adalah table format; HDFS tetap menjadi penyimpanan fisik.
 
-## Slide 4 - Dataset dan Kualitas
+## Slide 5 - Dataset dan Kualitas
 
 | Pemeriksaan | Hasil |
 |---|---:|
@@ -61,7 +79,7 @@ CSV -> HDFS /data/raw
 
 Catatan: baris mentah bukan jumlah kejadian. Satu event dapat muncul puluhan kali.
 
-## Slide 5 - Pipeline
+## Slide 6 - Pipeline
 
 1. Upload CSV ke HDFS dan verifikasi checksum.
 2. Buat database dan tabel Iceberg.
@@ -69,10 +87,12 @@ Catatan: baris mentah bukan jumlah kejadian. Satu event dapat muncul puluhan kal
 4. `build_curated.py`: filter event positif, agregasi grain unik, tulis `curated_events`.
 5. `run_analytics.py`: agregasi, CSV, JSON, dan figur.
 6. `make_district_map.py`: join 77 district dengan GeoJSON, validasi, dan render peta.
-7. `make_advanced_figures.py`: render 10 figure lanjutan dan validasi join district/provinsi.
-8. `pytest`: validasi jumlah, duplikasi, tipe, rentang tanggal, dan snapshot.
+7. `make_advanced_figures.py`: render 11 figure lanjutan dan validasi join district/provinsi.
+8. `run_forecast.py`: Holt-Winters + baseline, backtest, dan forecast ilustratif.
+9. `make_interactive_dashboard.py`: rakit dashboard Plotly satu file.
+10. `pytest`: validasi jumlah, duplikasi, tipe, rentang tanggal, diagnostik, forecast, dan snapshot.
 
-## Slide 6 - Desain Tabel Iceberg
+## Slide 7 - Desain Tabel Iceberg
 
 **raw_events**
 
@@ -87,7 +107,7 @@ Catatan: baris mentah bukan jumlah kejadian. Satu event dapat muncul puluhan kal
 
 Keduanya memakai `format-version=2`, Parquet, dan partisi `years(event_date)`.
 
-## Slide 7 - Hasil Komposisi dan Tahun
+## Slide 8 - Hasil Komposisi dan Tahun
 
 - Landslide: 1.276 event (53,96%).
 - Flood: 1.089 event (46,04%).
@@ -107,7 +127,7 @@ Keduanya memakai `format-version=2`, Parquet, dan partisi `years(event_date)`.
 
 Catatan: 2011 dan 2019 parsial.
 
-## Slide 8 - Pola Bulanan dan District
+## Slide 9 - Pola Bulanan dan District
 
 **Bulan**
 
@@ -125,7 +145,7 @@ Catatan: 2011 dan 2019 parsial.
 
 Catatan: ini komposisi deskriptif, bukan tingkat risiko.
 
-## Slide 9 - Peta District
+## Slide 10 - Peta District
 
 ![Peta event per district](../output/figures/district_event_map.png)
 
@@ -136,7 +156,7 @@ Catatan: ini komposisi deskriptif, bukan tingkat risiko.
 
 Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak dibuat.
 
-## Slide 10 - Figure Lanjutan: Waktu dan District
+## Slide 11 - Figure Lanjutan: Waktu dan District
 
 ![Heatmap tahun-bulan](../output/figures/year_month_heatmap.png)
 
@@ -148,7 +168,7 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Seri peta tahunan memakai skala warna yang sama.
 - 2011 dan 2019 adalah tahun parsial.
 
-## Slide 11 - Figure Lanjutan: Provinsi dan Kualitas
+## Slide 12 - Figure Lanjutan: Provinsi dan Kualitas
 
 ![Peta provinsi](../output/figures/province_event_map.png)
 
@@ -160,33 +180,62 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - 77/77 district memiliki event; curah hujan seluruhnya nol.
 - Figure lain: dominasi, share Landslide, dan district aktif.
 
-## Slide 12 - Validasi dan Bukti
+## Slide 13 - Diagnostik: Musiman dan Suhu
+
+![Konsentrasi musiman per district](../output/figures/district_monsoon_share.png)
+
+- 91,97% event terjadi Juni-September; Kaski, Morang, Dang 100%.
+- Korelasi suhu mentah: Pearson 0,44 / Spearman 0,70.
+- Setelah deseasonalisasi: Pearson -0,16 / Spearman -0,18 (didominasi musim).
+- Asosiasi, bukan kausalitas; curah hujan tidak dipakai karena nol.
+
+## Slide 14 - Forecast Ilustratif 2020
+
+![Forecast bulanan](../output/figures/forecast_monthly.png)
+
+- Holt-Winters vs seasonal naive, dipilih lewat MAE backtest.
+- Terpilih `hw_add_damp`: rata-rata MAE 14,85 vs 18,41 baseline.
+- Forecast 2020: sekitar 381 event, puncak Agustus (~106).
+- Metrik MAE/RMSE/MASE/sMAPE; MAPE tidak dipakai karena ada bulan nol.
+- Bersifat ilustratif, bukan prakiraan operasional.
+
+## Slide 15 - Dashboard Interaktif
+
+- `output/figures/interactive_dashboard.html`: Plotly satu file, offline, tanpa server.
+- Alur Shneiderman: overview (KPI) → filter tipe/tahun → detail tabel.
+- Memuat peta per district, heatmap, forecast, dan tabel 20 district.
+- Tidak menambah klaim; meringkas analitik dan batas interpretasi yang sama.
+
+## Slide 16 - Validasi dan Bukti
 
 - `hdfs fsck /warehouse/nepal`: HEALTHY, 100% minimally replicated, replication 2.
 - `SHOW TABLES IN iceberg.nepal`: `raw_events`, `curated_events`.
 - Snapshot Iceberg tersedia untuk kedua tabel.
 - Peta dan figure lanjutan memakai 77/77 district, 7/7 provinsi, dan total 2.365 event.
-- 10 pengujian pipeline lulus.
+- Diagnostik: `district_seasonality.csv` 77 district, total 2.365 event.
+- Forecast dan dashboard lolos validasi (`forecast_metrics.json`, `dashboard_validation.json`).
+- 14 pengujian pipeline lulus.
 - Bukti: `output/evidence/`, `output/analytics/`, `output/figures/`.
 
-## Slide 13 - Batasan dan Kesimpulan
+## Slide 17 - Batasan dan Kesimpulan
 
 **Kesimpulan**
 
 - Pipeline HDFS-Spark-Iceberg-Parquet berhasil dijalankan.
 - Data mentah dan data curated dipisahkan secara jelas.
-- Analitik menunjukkan komposisi tipe, pola waktu, dan district.
-- Peta choropleth district/provinsi dan 10 figure lanjutan berhasil dibuat.
+- Analitik mencakup deskriptif, spasial, diagnostik, dan prediktif ilustratif.
+- Peta choropleth, 11 figure lanjutan, dan dashboard interaktif berhasil dibuat.
 
 **Batasan**
 
 - Tidak ada klaim risiko, kerentanan, atau kausalitas cuaca.
+- Diagnostik suhu asosiatif dan non-kausal; forecast bersifat ilustratif.
 - Tidak ada tren 1982-2010 karena data positif mulai 2011.
 - Tidak ada peta titik karena tidak ada koordinat.
 - Batas district dan provinsi berasal dari LocalBoundaries yang diturunkan dari local level, bukan survei resmi.
 - Multi-node adalah multi-container pada satu host.
 
-## Slide 14 - Demo dan Penutup
+## Slide 18 - Demo dan Penutup
 
 Demo satu perintah:
 

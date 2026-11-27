@@ -14,7 +14,7 @@ while [ "$#" -gt 0 ]; do
       ;;
     -h|--help)
       printf 'Usage: %s [--stop]\n' "$0"
-      printf 'Menjalankan pipeline dari persiapan data sampai figure lanjutan dan bukti eksekusi.\n'
+      printf 'Menjalankan pipeline dari persiapan data sampai figure lanjutan, forecast, dashboard, dan bukti eksekusi.\n'
       printf '  --stop  hentikan cluster setelah pipeline selesai\n'
       exit 0
       ;;
@@ -59,6 +59,8 @@ run_step "Analitik" "13_run_analytics.sh"
 run_step "Unduh batas administrasi" "16_download_boundaries.sh"
 run_step "Buat peta district" "17_make_map.sh"
 run_step "Buat figure lanjutan" "18_make_advanced_figures.sh"
+run_step "Forecast ilustratif" "19_run_forecast.sh"
+run_step "Dashboard interaktif" "20_make_interactive_dashboard.sh"
 run_step "Test pipeline" "14_run_tests.sh"
 run_step "Kumpulkan bukti" "15_collect_evidence.sh"
 

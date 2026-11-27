@@ -165,6 +165,25 @@ def join_data(boundaries, counts):
     return {name: {**counts[name], **boundaries[name]} for name in sorted(counts)}
 
 
+def ring_centroid(ring):
+    area = 0.0
+    cx = 0.0
+    cy = 0.0
+    for index in range(len(ring) - 1):
+        x0, y0 = ring[index]
+        x1, y1 = ring[index + 1]
+        cross = x0 * y1 - x1 * y0
+        area += cross
+        cx += (x0 + x1) * cross
+        cy += (y0 + y1) * cross
+    area *= 0.5
+    if abs(area) < 1e-12:
+        xs = [point[0] for point in ring]
+        ys = [point[1] for point in ring]
+        return sum(xs) / len(xs), sum(ys) / len(ys)
+    return cx / (6.0 * area), cy / (6.0 * area)
+
+
 def draw_map(joined, value_key, title, cmap, output_path):
     polygons = [row["exterior"] for row in joined.values()]
     values = [row[value_key] for row in joined.values()]
@@ -194,6 +213,20 @@ def draw_map(joined, value_key, title, cmap, output_path):
     )
     colorbar.set_label("Jumlah event unik", fontsize=9)
     colorbar.ax.tick_params(labelsize=8)
+
+    top_rows = sorted(joined.values(), key=lambda row: row[value_key], reverse=True)[:3]
+    for row in top_rows:
+        x, y = ring_centroid(row["exterior"])
+        ax.text(
+            x,
+            y,
+            f"{row['district'].title()}\n{row[value_key]}",
+            ha="center",
+            va="center",
+            fontsize=6.8,
+            color="#1f1f1f",
+            bbox={"facecolor": "white", "alpha": 0.78, "edgecolor": "none", "pad": 1.1},
+        )
 
     fig.text(
         0.01,
@@ -245,7 +278,7 @@ def draw_type_map(joined, output_path):
         colorbar.set_label("Jumlah event unik", fontsize=8)
         colorbar.ax.tick_params(labelsize=7)
 
-    fig.suptitle("Event Unik Landslide dan Flood per District, 2011-2019", fontsize=13)
+    fig.suptitle("Landslide dan Flood: komposisi berbeda antar district", fontsize=13)
     fig.text(
         0.01,
         0.01,
@@ -274,7 +307,7 @@ def main():
     draw_map(
         joined,
         "total",
-        "Jumlah Event Unik per District, 2011-2019",
+        "Di mana event terbanyak? Sebaran event unik per district, 2011-2019",
         "YlOrRd",
         total_map,
     )

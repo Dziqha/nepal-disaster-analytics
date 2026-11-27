@@ -27,10 +27,16 @@ RUN curl -fSL "https://repo.maven.apache.org/maven2/org/apache/iceberg/iceberg-s
  && rm -f /tmp/iceberg.sha1
 
 RUN pip install --no-cache-dir \
+    "numpy==2.1.3" \
     "pandas==2.2.3" \
     "matplotlib==3.9.2" \
     "pyarrow==17.0.0" \
-    "pytest==8.3.3"
+    "pytest==8.3.3" \
+    "statsmodels==0.14.4" \
+    "plotly==5.24.1"
+
+RUN python3 -c "import numpy, pandas, matplotlib, pyarrow, statsmodels, plotly; \
+    print('numpy', numpy.__version__, 'statsmodels', statsmodels.__version__, 'plotly', plotly.__version__)"
 
 COPY conf/spark-defaults.conf ${SPARK_HOME}/conf/spark-defaults.conf
 

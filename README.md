@@ -1,6 +1,6 @@
 # Nepal Disaster Analytics dengan HDFS, Spark, dan Apache Iceberg
 
-Proyek Big Data untuk mengolah *Nepal Landslide and Flood Historical Data* menggunakan HDFS multi-node, Apache Spark, Apache Iceberg, dan Parquet. Hasil akhir berupa tabel Iceberg, analitik event bencana, peta choropleth district/provinsi, dashboard kualitas data, dan bukti eksekusi.
+Proyek Big Data untuk mengolah *Nepal Landslide and Flood Historical Data* menggunakan HDFS multi-node, Apache Spark, Apache Iceberg, dan Parquet. Hasil akhir berupa tabel Iceberg, analitik deskriptif-spasial-diagnostik, forecast ilustratif, peta choropleth district/provinsi, dashboard interaktif Plotly, dashboard kualitas data, dan bukti eksekusi.
 
 ## Arsitektur
 
@@ -65,6 +65,8 @@ Pipeline utama:
 ./scripts/16_download_boundaries.sh
 ./scripts/17_make_map.sh
 ./scripts/18_make_advanced_figures.sh
+./scripts/19_run_forecast.sh
+./scripts/20_make_interactive_dashboard.sh
 ./scripts/14_run_tests.sh
 ./scripts/15_collect_evidence.sh
 ```
@@ -84,9 +86,9 @@ Perintah operasional:
 containers/        image dan konfigurasi Hadoop/Spark
 data/raw/          salinan dataset (dibuat script; tidak di-commit)
 data/external/     metadata sumber dan GeoJSON (GeoJSON diunduh script; tidak di-commit)
-docs/              arsitektur, kualitas data, hasil, dan materi presentasi
-jobs/              job PySpark ingestion, curated, analitik, peta, dan figure lanjutan
-scripts/           otomasi pemeriksaan, build, HDFS, pipeline, peta, figure, dan verifikasi
+docs/              arsitektur, kualitas data, metode analitik, hasil, dan materi presentasi
+jobs/              job PySpark ingestion, curated, analitik, diagnostik, forecast, peta, figure lanjutan, dan dashboard interaktif
+scripts/           otomasi pemeriksaan, build, HDFS, pipeline, peta, figure, forecast, dashboard, dan verifikasi
 sql/               DDL Iceberg
 tests/             pengujian integritas dan hasil
 output/            figur yang di-commit; analitik, bukti, dan log dibuat lokal
@@ -112,7 +114,7 @@ Karakteristik data:
 - Rentang tanggal 1982-01-01 sampai 2019-12-31.
 - Baris positif hanya tersedia 2011-05-13 sampai 2019-12-12.
 - 2.365 event unik pada grain `(event_date, district, event_type)`.
-- `rainfall_*` dan `precipitation` seluruhnya nol sehingga tidak digunakan.
+- `rainfall_*` dan `precipitation` seluruhnya nol sehingga tidak digunakan; `t2m`/`temp_7day_avg` terisi dan dipakai hanya untuk diagnostik asosiatif non-kausal.
 - Peta memakai GeoJSON 77 district dan 7 provinsi dari LocalBoundaries/Open Knowledge Nepal, lisensi CC BY 4.0. Detail sumber dan checksum ada di `data/external/README.md`.
 - Detail audit ada di `docs/data-quality.md`.
 
@@ -122,14 +124,18 @@ Karakteristik data:
 - 2.365 event unik tersimpan di `curated_events`: 1.276 Landslide dan 1.089 Flood.
 - 77 district memiliki event positif pada 2011-2019.
 - Ringkasan, tabel, dan interpretasi ada di `docs/results.md`.
+- Metodologi analitik (tujuh jenis analitik dan prinsip visualisasi) ada di `docs/analytics-methods.md`.
 - CSV analitik dan `summary.json` dihasilkan di `output/analytics/` (tidak di-commit).
+- Diagnostik non-kausal: `district_seasonality.csv`, `temperature_monthly.csv`, dan `temperature_association.json`.
+- Forecast ilustratif Holt-Winters: `forecast_monthly.csv`, `forecast_metrics.json`, dan `output/figures/forecast_monthly.png`.
 - Peta total ada di `output/figures/district_event_map.png`.
 - Peta Landslide/Flood ada di `output/figures/district_event_map_by_type.png`.
-- 10 figure lanjutan mencakup heatmap tahun-bulan, heatmap district-tahun, Pareto, scatter, seri peta tahunan, peta provinsi, peta dominasi, peta share, district aktif, dan dashboard kualitas. Figure di `output/figures/` di-commit untuk dokumentasi.
-- Validasi join batas dan event dihasilkan di `output/analytics/district_map_validation.json` dan `output/analytics/advanced_figures_validation.json` (tidak di-commit).
-- Bukti HDFS, Iceberg, pytest, peta, dan figure lanjutan dihasilkan di `output/evidence/` (tidak di-commit).
+- 11 figure lanjutan mencakup heatmap tahun-bulan, heatmap district-tahun, Pareto, scatter, seri peta tahunan, peta provinsi, peta dominasi, peta share, district aktif, konsentrasi musiman, dan dashboard kualitas. Figure di `output/figures/` di-commit untuk dokumentasi.
+- Dashboard interaktif Plotly satu file ada di `output/figures/interactive_dashboard.html` (dapat dibuka offline tanpa server).
+- Validasi join batas dan event dihasilkan di `output/analytics/district_map_validation.json`, `advanced_figures_validation.json`, dan `dashboard_validation.json` (tidak di-commit).
+- Bukti HDFS, Iceberg, pytest, peta, figure lanjutan, forecast, dan dashboard dihasilkan di `output/evidence/` (tidak di-commit).
 - Materi presentasi ada di `docs/presentation.md`.
-- Seluruh 10 pengujian pipeline lulus.
+- Seluruh 14 pengujian pipeline lulus.
 
 ## Lisensi dan Atribusi
 

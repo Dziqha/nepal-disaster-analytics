@@ -1,8 +1,21 @@
+import csv
+import json
+from pathlib import Path
+
 import pytest
 from pyspark.sql import SparkSession
 
 RAW_TABLE = "iceberg.nepal.raw_events"
 CURATED_TABLE = "iceberg.nepal.curated_events"
+ANALYTICS_DIR = Path("/workspace/output/analytics")
+FIGURES_DIR = Path("/workspace/output/figures")
+
+
+def read_csv_rows(name):
+    path = ANALYTICS_DIR / name
+    assert path.exists(), f"{path} belum ada"
+    with path.open("r", encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
 
 
 @pytest.fixture(scope="session")
@@ -90,3 +103,74 @@ def test_rainfall_columns_are_zero(spark):
 def test_snapshot_exists(spark):
     snapshots = spark.sql(f"SELECT COUNT(*) AS snapshot_count FROM {RAW_TABLE}.snapshots")
     assert snapshots.first()["snapshot_count"] >= 1
+
+
+def test_district_seasonality_totals():
+    rows = read_csv_rows("district_seasonality.csv")
+    assert len(rows) == 77
+    assert sum(int(row["events"]) for row in rows) == 2365
+
+    year_month = read_csv_rows("events_by_year_month.csv")
+    monsoon = sum(
+        int(row["total"])
+        for row in year_month
+        if 6 <= int(row["month"]) <= 9
+    )
+    assert sum(int(row["monsoon_events"]) for row in rows) == monsoon
+    assert all(0 <= float(row["monsoon_share_pct"]) <= 100 for row in rows)
+
+
+def test_temperature_association_artifact():
+    path = ANALYTICS_DIR / "temperature_association.json"
+    assert path.exists(), f"{path} belum ada"
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    correlations = payload["correlations"]
+    for key in (
+        "raw_pearson",
+        "raw_spearman",
+        "deseasonalized_pearson",
+        "deseasonalized_spearman",
+    ):
+        assert key in correlations
+        assert -1.0 <= float(correlations[key]) <= 1.0
+    assert payload["months_with_temperature"] > 0
+    assert "bukan kausalitas" in payload["interpretation"].lower()
+
+
+def test_forecast_artifacts():
+    rows = read_csv_rows("forecast_monthly.csv")
+    forecast_rows = [row for row in rows if row["is_forecast"] == "True"]
+    assert len(forecast_rows) == 12
+    assert len({(row["year"], row["month"]) for row in forecast_rows}) == 12
+    for row in forecast_rows:
+        value = float(row["forecast"])
+        assert value >= 0
+        assert float(row["lower_80"]) <= value <= float(row["upper_80"])
+        assert float(row["lower_95"]) <= value <= float(row["upper_95"])
+
+    metrics_path = ANALYTICS_DIR / "forecast_metrics.json"
+    assert metrics_path.exists(), f"{metrics_path} belum ada"
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    assert metrics["selection"]["selected_model"] in {
+        "seasonal_naive",
+        "hw_add_nodamp",
+        "hw_add_damp",
+    }
+    for split in metrics["backtests"]:
+        assert "models" in split
+        assert split["best_model"] in split["models"]
+
+
+def test_dashboard_html_artifact():
+    path = FIGURES_DIR / "interactive_dashboard.html"
+    assert path.exists(), f"{path} belum ada"
+    html = path.read_text(encoding="utf-8")
+    assert len(html.encode("utf-8")) > 500_000
+    assert "Plotly.newPlot" in html
+    assert "Nepal Disaster Analytics" in html
+
+    validation_path = ANALYTICS_DIR / "dashboard_validation.json"
+    assert validation_path.exists(), f"{validation_path} belum ada"
+    validation = json.loads(validation_path.read_text(encoding="utf-8"))
+    assert validation["checks"]["district_count"] == 77
+    assert validation["checks"]["sum_total"] == 2365

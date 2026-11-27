@@ -23,12 +23,16 @@ PROVINCE_GEOJSON = Path("/workspace/data/external/nepal_provinces.geojson")
 SUMMARY_JSON = ANALYTICS_DIR / "summary.json"
 VALIDATION_PATH = ANALYTICS_DIR / "advanced_figures_validation.json"
 
-LANDSLIDE_COLOR = "#2f6f9f"
-FLOOD_COLOR = "#c0504d"
-TIE_COLOR = "#7f7f7f"
-YEARS = list(range(2011, 2020))
-MONTHS = list(range(1, 13))
-MONTH_LABELS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+import viz_style as vs
+
+LANDSLIDE_COLOR = vs.LANDSLIDE_COLOR
+FLOOD_COLOR = vs.FLOOD_COLOR
+TIE_COLOR = vs.TIE_COLOR
+BASELINE_COLOR = vs.BASELINE_COLOR
+ACCENT_COLOR = vs.ACCENT_COLOR
+YEARS = vs.YEARS
+MONTHS = vs.MONTHS
+MONTH_LABELS = vs.MONTH_LABELS
 
 ALIASES = {
     "chitawan": "chitwan",
@@ -181,6 +185,11 @@ def load_inputs():
     year_month = read_analytics("events_by_year_month.csv")
     district_year = read_analytics("events_by_district_year.csv")
     active = read_analytics("active_districts_by_year.csv")
+    seasonality = read_analytics("district_seasonality.csv")
+    temperature = read_analytics("temperature_monthly.csv")
+    temperature_association = json.loads(
+        (ANALYTICS_DIR / "temperature_association.json").read_text(encoding="utf-8")
+    )
     summary = json.loads(SUMMARY_JSON.read_text(encoding="utf-8"))
 
     district_features = load_geojson_features(
@@ -220,12 +229,30 @@ def load_inputs():
         raise RuntimeError("Total province tidak sama dengan summary curated_event_rows.")
     if len(active) != len(YEARS):
         raise RuntimeError(f"Jumlah tahun active_districts_by_year {len(active)}, bukan {len(YEARS)}.")
+    if int(seasonality["events"].sum()) != int(summary["curated_event_rows"]):
+        raise RuntimeError("Total district_seasonality tidak sama dengan curated_event_rows.")
+    if int(seasonality["district"].nunique()) != len(counts):
+        raise RuntimeError("Jumlah district seasonality tidak sama dengan events_by_district.")
+    monsoon_expected = int(
+        year_month[year_month["month"].between(6, 9)]["total"].sum()
+    )
+    if int(seasonality["monsoon_events"].sum()) != monsoon_expected:
+        raise RuntimeError("Total monsoon_events tidak sama dengan year_month Jun-Sep.")
+    if int(temperature["events"].sum()) != int(summary["curated_event_rows"]):
+        raise RuntimeError("Total events temperature_monthly tidak sama dengan curated_event_rows.")
+    if len(temperature) != len(YEARS) * 12:
+        raise RuntimeError(f"Jumlah baris temperature_monthly {len(temperature)}, bukan {len(YEARS) * 12}.")
+    if "correlations" not in temperature_association:
+        raise RuntimeError("temperature_association.json tidak memiliki field correlations.")
 
     return {
         "counts": counts,
         "year_month": year_month,
         "district_year": district_year,
         "active": active,
+        "seasonality": seasonality,
+        "temperature": temperature,
+        "temperature_association": temperature_association,
         "summary": summary,
         "district_features": district_features,
         "province_features": province_features,
@@ -243,6 +270,9 @@ def draw_year_month_heatmap(year_month, output):
     )
     values = pivot.values
     max_value = int(values.max())
+    peak_row, peak_col = np.unravel_index(np.argmax(values), values.shape)
+    peak_year = YEARS[peak_row]
+    peak_month_label = MONTH_LABELS[peak_col]
 
     fig, ax = plt.subplots(figsize=(10.5, 4.9))
     image = ax.imshow(values, aspect="auto", cmap="YlOrRd", vmin=0, vmax=max_value)
@@ -250,7 +280,21 @@ def draw_year_month_heatmap(year_month, output):
     ax.set_yticks(range(len(YEARS)), [str(year) for year in YEARS])
     ax.set_xlabel("Bulan")
     ax.set_ylabel("Tahun")
-    ax.set_title("Heatmap Event Unik per Tahun dan Bulan (2011-2019)")
+    ax.set_title(
+        f"Kapan event terjadi? Puncak {peak_month_label} {peak_year}: {max_value} event",
+        fontsize=12,
+    )
+
+    ax.add_patch(
+        plt.Rectangle(
+            (peak_col - 0.5, peak_row - 0.5),
+            1,
+            1,
+            fill=False,
+            edgecolor="#1f1f1f",
+            linewidth=1.6,
+        )
+    )
 
     for row in range(values.shape[0]):
         for col in range(values.shape[1]):
@@ -297,7 +341,7 @@ def draw_district_year_heatmap(counts, district_year, output):
     ax.set_yticks(range(len(labels)), labels)
     ax.set_xlabel("Tahun")
     ax.set_ylabel("District")
-    ax.set_title("20 District dengan Event Terbanyak per Tahun")
+    ax.set_title("20 district teratas: kontribusi per tahun berbeda-beda", fontsize=12)
 
     for row in range(values.shape[0]):
         for col in range(values.shape[1]):
@@ -332,6 +376,9 @@ def draw_pareto(counts, output):
     total_all = int(ordered["total"].sum())
     top_sum = int(top["total"].sum())
     cumulative = top["total"].cumsum() / total_all * 100.0
+    cumulative_all = ordered["total"].cumsum() / total_all * 100.0
+    crossing = int((cumulative_all < 80).sum()) + 1
+    crossing_value = float(cumulative_all.iloc[crossing - 1])
     labels = [name.title() for name in top["district"]]
     positions = np.arange(len(top))
 
@@ -340,7 +387,10 @@ def draw_pareto(counts, output):
     ax.set_xticks(positions, labels, rotation=55, ha="right")
     ax.set_ylabel("Event unik")
     ax.set_xlabel("District")
-    ax.set_title("Pareto 20 District dengan Event Terbanyak")
+    ax.set_title(
+        f"Pareto: 20 district teratas menyumbang {top_sum / total_all * 100:.0f}% event",
+        fontsize=11.5,
+    )
     ax.grid(axis="y", alpha=0.25)
     ax.set_axisbelow(True)
 
@@ -366,12 +416,26 @@ def draw_pareto(counts, output):
     )[0]
     ax2.set_ylim(0, 100)
     ax2.set_ylabel("Kumulatif (%)")
-    ax2.axhline(41.2, color="#999999", linestyle="--", linewidth=0.8)
+    ax2.axhline(
+        cumulative.iloc[-1],
+        color="#999999",
+        linestyle="--",
+        linewidth=0.8,
+    )
+    ax2.annotate(
+        f"{cumulative.iloc[-1]:.1f}%",
+        (positions[-1], cumulative.iloc[-1]),
+        xytext=(-18, -14),
+        textcoords="offset points",
+        fontsize=7.5,
+        color=FLOOD_COLOR,
+    )
 
     ax.text(
         0.99,
         0.96,
         f"Top 20 = {top_sum:,} event ({top_sum / total_all * 100:.1f}%)\n"
+        f"80% event dicapai oleh {crossing} district ({crossing_value:.1f}%)\n"
         f"Total = {total_all:,} event",
         transform=ax.transAxes,
         ha="right",
@@ -383,7 +447,8 @@ def draw_pareto(counts, output):
     fig.text(
         0.01,
         0.01,
-        "Batang = event unik per district; garis = kumulatif terhadap total 2.365 event unik.",
+        "Batang = event unik per district; garis = kumulatif terhadap total 2.365 event unik. "
+        "Pareto deskriptif, bukan prioritas risiko.",
         fontsize=7,
         color="#555555",
     )
@@ -404,6 +469,7 @@ def draw_scatter(counts, output):
         "Seri": TIE_COLOR,
     }
     sizes = 24 + data["total"] * 1.8
+    counts_by_dominant = data["dominant"].value_counts()
 
     fig, ax = plt.subplots(figsize=(8.6, 6.8))
     ax.scatter(
@@ -423,7 +489,11 @@ def draw_scatter(counts, output):
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlabel("Jumlah event Landslide")
     ax.set_ylabel("Jumlah event Flood")
-    ax.set_title("Landslide vs Flood per District")
+    ax.set_title(
+        f"Komposisi tipe: {counts_by_dominant.get('Landslide dominan', 0)} district "
+        "dominan Landslide",
+        fontsize=11.5,
+    )
     ax.grid(alpha=0.22)
     ax.set_axisbelow(True)
 
@@ -453,7 +523,6 @@ def draw_scatter(counts, output):
             bbox={"facecolor": "white", "alpha": 0.72, "edgecolor": "none", "pad": 0.7},
         )
 
-    counts_by_dominant = data["dominant"].value_counts()
     handles = [
         Line2D(
             [0],
@@ -472,7 +541,9 @@ def draw_scatter(counts, output):
     fig.text(
         0.01,
         0.01,
-        "Ukuran titik menunjukkan total event. Garis putus-putus adalah komposisi seimbang.",
+        f"Ukuran titik = total event. {counts_by_dominant.get('Landslide dominan', 0)} district "
+        f"dominan Landslide, {counts_by_dominant.get('Flood dominan', 0)} dominan Flood, "
+        f"{counts_by_dominant.get('Seri', 0)} seri. Komposisi historis, bukan risiko.",
         fontsize=7,
         color="#555555",
     )
@@ -506,7 +577,7 @@ def draw_small_multiples(district_features, district_year, output):
         pad=0.02,
     )
     colorbar.set_label("Jumlah event unik")
-    fig.suptitle("Peta Event Unik per District, 2011-2019", fontsize=14)
+    fig.suptitle("Di mana event terkonsentrasi? Pola per district dan tahun", fontsize=14)
     add_source_note(fig, "* 2011 dan 2019 adalah tahun parsial.")
     fig.subplots_adjust(left=0.02, right=0.90, top=0.92, bottom=0.04, hspace=0.08, wspace=0.03)
     save_figure(fig, output)
@@ -517,10 +588,17 @@ def draw_province_map(province_features, province_values, output):
     vmax = max(values.values())
     cmap = plt.get_cmap("YlOrRd")
     norm = Normalize(vmin=0, vmax=vmax)
+    ranked = sorted(values.items(), key=lambda item: item[1], reverse=True)
+    top_names = [name.replace(" Province", "") for name, _ in ranked[:2]]
+    top_share = (ranked[0][1] + ranked[1][1]) / sum(values.values()) * 100.0
 
     fig, ax = plt.subplots(figsize=(9.2, 5.8))
     add_features(ax, province_features, values, cmap, norm, linewidth=0.8)
-    ax.set_title("Event Unik per Provinsi, 2011-2019")
+    ax.set_title(
+        f"Di mana event terbanyak? {top_names[0]} dan {top_names[1]} "
+        f"menyumbang {top_share:.0f}%",
+        fontsize=12,
+    )
 
     for feature in province_features:
         x, y = polygon_centroid(feature["rings"][0])
@@ -559,16 +637,20 @@ def draw_dominant_type_map(district_features, counts, output):
 
     cmap = ListedColormap([LANDSLIDE_COLOR, FLOOD_COLOR, TIE_COLOR])
     norm = BoundaryNorm([-0.5, 0.5, 1.5, 2.5], cmap.N)
-
-    fig, ax = plt.subplots(figsize=(8.8, 5.6))
-    add_features(ax, district_features, categories, cmap, norm, linewidth=0.4)
-    ax.set_title("District Berdasarkan Tipe Event Dominan")
-
     counts_by_category = {
         0: sum(value == 0 for value in categories.values()),
         1: sum(value == 1 for value in categories.values()),
         2: sum(value == 2 for value in categories.values()),
     }
+
+    fig, ax = plt.subplots(figsize=(8.8, 5.6))
+    add_features(ax, district_features, categories, cmap, norm, linewidth=0.4)
+    ax.set_title(
+        f"Pola tipe: {counts_by_category[0]} district dominan Landslide, "
+        f"{counts_by_category[1]} dominan Flood",
+        fontsize=12,
+    )
+
     handles = [
         Patch(facecolor=LANDSLIDE_COLOR, label=f"Landslide dominan ({counts_by_category[0]})"),
         Patch(facecolor=FLOOD_COLOR, label=f"Flood dominan ({counts_by_category[1]})"),
@@ -598,7 +680,7 @@ def draw_landslide_share_map(district_features, counts, output):
 
     fig, ax = plt.subplots(figsize=(8.8, 5.6))
     add_features(ax, district_features, shares, cmap, norm, linewidth=0.4)
-    ax.set_title("Persentase Event Landslide per District")
+    ax.set_title("District utara cenderung dominan Landslide, selatan dominan Flood", fontsize=11.5)
 
     colorbar = fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax, fraction=0.035, pad=0.02)
     colorbar.set_label("Share Landslide (%)")
@@ -626,7 +708,7 @@ def draw_active_districts(active, output):
     ax.set_xticks(years)
     ax.set_xlabel("Tahun")
     ax.set_ylabel("District aktif")
-    ax.set_title("District Aktif dan Jumlah Event per Tahun")
+    ax.set_title("Cakupan district melebar pada 2019; 2015 paling sedikit", fontsize=11.5)
     ax.grid(axis="y", alpha=0.22)
     ax.set_axisbelow(True)
 
@@ -656,6 +738,83 @@ def draw_active_districts(active, output):
         "2011 dan 2019 adalah tahun parsial.",
         fontsize=7,
         color="#555555",
+    )
+    fig.tight_layout(rect=(0, 0.035, 1, 1))
+    save_figure(fig, output)
+
+
+def draw_district_monsoon_share(seasonality, output):
+    data = seasonality.copy().sort_values("events", ascending=False)
+    total_share = data["monsoon_events"].sum() / data["events"].sum() * 100.0
+
+    fig, ax = plt.subplots(figsize=(9.8, 6.1))
+    scatter = ax.scatter(
+        data["events"],
+        data["monsoon_share_pct"],
+        s=18 + data["events"] * 1.6,
+        c=data["peak_month"],
+        cmap="twilight",
+        alpha=0.86,
+        edgecolors="white",
+        linewidths=0.5,
+    )
+    ax.axhline(total_share, color=BASELINE_COLOR, linestyle="--", linewidth=1.1)
+    ax.text(
+        data["events"].min() * 0.9,
+        total_share - 1.4,
+        f"Rata-rata: {total_share:.1f}%",
+        ha="left",
+        va="top",
+        fontsize=7.5,
+        color=BASELINE_COLOR,
+    )
+    ax.set_xscale("log")
+    ax.set_xlim(data["events"].min() * 0.8, data["events"].max() * 1.2)
+    ax.set_ylim(70, 103)
+    ax.set_xlabel("Total event district (skala log)")
+    ax.set_ylabel("Share event Jun-Sep (%)")
+    ax.set_title(
+        f"Konsentrasi musiman: {total_share:.0f}% event terjadi Jun-Sep",
+        fontsize=11.5,
+    )
+    ax.grid(alpha=0.2)
+    ax.set_axisbelow(True)
+
+    focus = data[data["events"] >= 20]
+    annotated = pd.concat(
+        [focus.nsmallest(3, "monsoon_share_pct"), focus.nlargest(2, "monsoon_share_pct")]
+    )
+    label_offsets = {
+        "mustang": (8, -2, "left"),
+        "dolpa": (8, -12, "left"),
+        "chitwan": (8, 8, "left"),
+        "kaski": (-10, 10, "right"),
+        "morang": (8, -14, "left"),
+        "kalikot": (8, 8, "left"),
+        "terhathum": (8, -12, "left"),
+    }
+    for row in annotated.itertuples():
+        offset_x, offset_y, alignment = label_offsets.get(
+            row.district, (6, 5, "left")
+        )
+        ax.annotate(
+            f"{row.district.title()} ({row.monsoon_share_pct:.0f}%)",
+            (row.events, row.monsoon_share_pct),
+            xytext=(offset_x, offset_y),
+            textcoords="offset points",
+            ha=alignment,
+            fontsize=6.8,
+            bbox={"facecolor": "white", "alpha": 0.8, "edgecolor": "none", "pad": 0.7},
+        )
+
+    colorbar = fig.colorbar(scatter, ax=ax, fraction=0.03, pad=0.02)
+    colorbar.set_ticks(MONTHS)
+    colorbar.set_ticklabels(MONTH_LABELS)
+    colorbar.set_label("Bulan puncak", fontsize=8)
+    colorbar.ax.tick_params(labelsize=6.5)
+    add_source_note(
+        fig,
+        "Diagnostik deskriptif: district dengan event banyak juga paling musiman; bukan klaim kausalitas.",
     )
     fig.tight_layout(rect=(0, 0.035, 1, 1))
     save_figure(fig, output)
@@ -724,7 +883,7 @@ def draw_quality_dashboard(summary, output):
         color="#333333",
     )
 
-    fig.suptitle("Dashboard Kualitas Data", fontsize=15)
+    fig.suptitle("Kualitas data: 2.365 event dari 210.197 baris mentah", fontsize=14)
     fig.text(
         0.01,
         0.01,
@@ -752,6 +911,7 @@ def main():
         "district_dominant_type_map": FIGURES_DIR / "district_dominant_type_map.png",
         "district_landslide_share_map": FIGURES_DIR / "district_landslide_share_map.png",
         "active_districts_by_year": FIGURES_DIR / "active_districts_by_year.png",
+        "district_monsoon_share": FIGURES_DIR / "district_monsoon_share.png",
         "data_quality_dashboard": FIGURES_DIR / "data_quality_dashboard.png",
     }
 
@@ -772,6 +932,9 @@ def main():
         inputs["district_features"], counts, output_paths["district_landslide_share_map"]
     )
     draw_active_districts(inputs["active"], output_paths["active_districts_by_year"])
+    draw_district_monsoon_share(
+        inputs["seasonality"], output_paths["district_monsoon_share"]
+    )
     draw_quality_dashboard(inputs["summary"], output_paths["data_quality_dashboard"])
 
     top20_share = (
@@ -806,6 +969,18 @@ def main():
             "active_districts_max": int(inputs["active"]["active_districts"].max()),
             "province_count": int(len(inputs["province_features"])),
             "province_sum": int(inputs["province_values_sum"]),
+            "seasonality_districts": int(inputs["seasonality"]["district"].nunique()),
+            "seasonality_total": int(inputs["seasonality"]["events"].sum()),
+            "monsoon_share_pct": round(
+                float(
+                    inputs["seasonality"]["monsoon_events"].sum()
+                    / inputs["seasonality"]["events"].sum()
+                    * 100.0
+                ),
+                2,
+            ),
+            "temperature_months": int(len(inputs["temperature"])),
+            "temperature_association": inputs["temperature_association"]["correlations"],
             "top20_share_pct": round(float(top20_share), 2),
             "dominant_counts": {
                 "landslide": int(dominant_counts.get("landslide", 0)),

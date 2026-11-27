@@ -157,6 +157,51 @@ Jumlah district yang memiliki setidaknya satu event berkisar 40-73 per tahun. Ni
 
 ![District aktif per tahun](../output/figures/active_districts_by_year.png)
 
+## Diagnostik: Konsentrasi Musiman per District
+
+Analitik diagnostik di proyek ini mencari asosiasi, bukan sebab-akibat. Untuk setiap district dihitung share event Juni-September dan bulan puncaknya (`output/analytics/district_seasonality.csv`). Secara agregat, 2.175 dari 2.365 event (91,97%) terjadi pada Juni-September.
+
+![Konsentrasi musiman per district](../output/figures/district_monsoon_share.png)
+
+Temuan: district dengan event terbanyak juga paling musiman. Kaski, Morang, dan Dang mencapai 100% event pada Juni-September, sedangkan Mustang (73,68%) dan Dolpa (76,92%) paling rendah. Ini pola deskriptif pelaporan, bukan klaim mekanisme.
+
+## Diagnostik: Asosiasi Suhu (Non-Kausal)
+
+Curah hujan tidak dapat dipakai karena seluruh kolom `rainfall_*` dan `precipitation` bernilai nol. Satu-satunya variabel cuaca yang tersedia adalah suhu (`t2m`). Korelasi dihitung dalam dua bentuk untuk memisahkan efek musim.
+
+| Bentuk | Pearson | Spearman |
+|---|---:|---:|
+| Mentah (raw) | 0,4385 | 0,6998 |
+| Deseasonalisasi | -0,1581 | -0,1758 |
+
+Korelasi mentah positif kuat karena suhu dan event sama-sama mengikuti siklus musiman. Setelah pola bulanan dikeluarkan, hubungannya melemah dan berubah tanda. Artinya asosiasi yang terlihat didominasi musim, bukan efek suhu yang berdiri sendiri.
+
+![Suhu dan event](../output/figures/temperature_vs_events.png)
+
+Angka lengkap dan batasan ada di `output/analytics/temperature_association.json`. Ini **asosiasi, bukan kausalitas**: suhu pada dataset adalah observasi cuaca per baris yang duplikatif, tanpa kontrol paparan atau pelaporan.
+
+## Forecast Ilustratif 2020
+
+Prediksi memakai Holt-Winters Exponential Smoothing (statsmodels) dengan baseline seasonal naive, dibandingkan lewat backtest.
+
+| Backtest | seasonal naive MAE | hw_add_nodamp MAE | hw_add_damp MAE |
+|---|---:|---:|---:|
+| 2018 (test 12 bulan) | 15,92 | 10,00 | 9,03 |
+| 2019 (test 11 bulan) | 20,91 | 21,37 | 20,67 |
+| Rata-rata | 18,41 | 15,69 | 14,85 |
+
+Model terpilih adalah **hw_add_damp** (tren aditif teredam, musiman aditif) karena rata-rata MAE backtest terendah (14,85). Metrik memakai MAE, RMSE, MASE, dan sMAPE; MAPE tidak dipakai karena seri mengandung bulan bernilai nol.
+
+![Forecast bulanan](../output/figures/forecast_monthly.png)
+
+Forecast 2020 memberikan total ilustratif sekitar 381 event dengan puncak Agustus (~106 event). Angka ini **ilustrasi metode, bukan prakiraan operasional**: seri latih hanya 95 bulan, data bergantung peristiwa pelaporan besar, dan 2019 adalah tahun parsial. Detail di `output/analytics/forecast_metrics.json`.
+
+## Dashboard Interaktif
+
+`output/figures/interactive_dashboard.html` adalah dashboard Plotly satu file (~6,5 MB) yang dapat dibuka langsung tanpa server. Alurnya mengikuti Shneiderman: KPI sebagai overview, filter tipe dan tahun untuk zoom, serta tabel district untuk detail on-demand. Dashboard memuat ringkasan bulanan/tahunan, peta per district, heatmap tahun-bulan, district teratas, forecast, dan tabel detail 20 district.
+
+Dashboard tidak menambah sumber data baru; seluruhnya membaca CSV/JSON di `output/analytics/`. Batas interpretasi dicantumkan di footer: angka adalah komposisi historis, bukan tingkat risiko.
+
 ## Dashboard Kualitas Data
 
 Dashboard merangkum perbedaan grain dan kualitas data: 210.197 baris mentah, 40.716 baris positif, 36.842 baris positif unik, dan 2.365 event curated. Duplikasi baris mentah 3.888 dan duplikasi baris positif 3.874; seluruh 4 kolom rainfall bernilai nol. Cakupan district adalah 77/77.
@@ -174,9 +219,12 @@ Angka baris mentah tidak boleh disebut jumlah kejadian karena satu event dapat d
 - Snapshot Iceberg tersedia untuk `raw_events` dan `curated_events`.
 - Peta district memakai 77/77 batas yang cocok dan total 2.365 event.
 - Figure lanjutan memakai 77/77 district dan 7/7 provinsi; total year-month, district-year, dan province semuanya 2.365 event.
-- Seluruh 10 pengujian pipeline lulus.
+- Diagnostik musiman: `district_seasonality.csv` mencakup 77 district dan total 2.365 event; share Juni-September 91,97%.
+- Forecast: Holt-Winters terpilih lewat backtest 2018 dan 2019; artefak di `forecast_monthly.csv` dan `forecast_metrics.json`.
+- Dashboard interaktif tervalidasi: 77 district, total 2.365 event; `dashboard_validation.json`.
+- Seluruh 14 pengujian pipeline lulus.
 
-Bukti rinci ada di `output/evidence/`, termasuk laporan HDFS, daftar tabel, snapshot, checksum, log pytest, dan log figure lanjutan.
+Bukti rinci ada di `output/evidence/`, termasuk laporan HDFS, daftar tabel, snapshot, checksum, log pytest, log forecast, log dashboard, dan log figure lanjutan.
 
 ## Batasan Interpretasi
 
@@ -185,4 +233,7 @@ Bukti rinci ada di `output/evidence/`, termasuk laporan HDFS, daftar tabel, snap
 - Tidak ada peta titik karena dataset tidak memiliki koordinat.
 - Peta memakai batas district dan provinsi dari LocalBoundaries yang diturunkan dari local level, bukan survei batas resmi.
 - Figure lanjutan tidak boleh dipakai untuk klaim risiko, kerentanan, atau kausalitas cuaca.
+- Diagnostik suhu bersifat asosiatif dan non-kausal; korelasi mentah didominasi musim.
+- Forecast 2020 bersifat ilustratif karena seri latih pendek dan pelaporan bergantung peristiwa besar.
+- Dashboard interaktif meringkas analitik yang sama dan tidak menambah klaim baru.
 - Multi-node adalah multi-container pada satu host, bukan tiga mesin fisik.

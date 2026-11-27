@@ -26,7 +26,7 @@
 1. **Baris mentah bukan jumlah event.** Satu event dapat muncul puluhan kali. Contoh: `2017-08-11/morang` memiliki 299 baris dan 97 baris unik.
 2. **Baris negatif tidak memiliki district.** Seluruh 169.481 baris `No Event` memakai `district="No Event"`, sehingga tidak dapat dipakai untuk analitik per district.
 3. **Rentang waktu tidak simetris.** Baris positif hanya 2011-05-13 sampai 2019-12-12, sedangkan baris negatif mencakup 1982 sampai 2019. Tren 1982-2010 tidak dapat dihitung dari data positif.
-4. **Curah hujan tidak dapat dipakai.** `precipitation` dan seluruh `rainfall_*` bernilai 0,0 pada semua baris. Tidak ada dasar untuk analisis pengaruh hujan.
+4. **Curah hujan tidak dapat dipakai, suhu tersedia.** `precipitation` dan seluruh `rainfall_*` bernilai 0,0 pada semua baris, sehingga tidak ada dasar untuk analisis pengaruh hujan. Sebaliknya, kolom `t2m` dan `temp_7day_avg` terisi (rata-rata sekitar 21,8 °C pada baris positif) dan dipakai secara terbatas untuk diagnostik asosiatif suhu-event, bukan kausalitas.
 5. **Tidak ada koordinat.** Dataset tidak memiliki latitude/longitude; peta titik tidak boleh dibuat tanpa data eksternal.
 6. **Duplikasi harus ditangani sebelum analitik.** Deduplikasi memakai `(event_date, district, event_type)`, dengan `raw_row_count` sebagai metadata asal.
 
@@ -37,6 +37,9 @@ Analitik yang dapat dipertanggungjawabkan:
 - Distribusi jumlah event unik per tipe.
 - Jumlah event unik per tahun dan bulan pada 2011-2019.
 - Jumlah dan komposisi event per district pada baris positif.
+- Konsentrasi musiman per district (share Juni-September, bulan puncak).
+- Asosiasi suhu-event secara non-kausal (korelasi mentah dan deseasonalisasi).
+- Forecast deret waktu ilustratif dengan baseline musiman dan backtest.
 - Audit duplikasi, label, dan cakupan data.
 - Demonstrasi metadata dan snapshot Iceberg.
 
