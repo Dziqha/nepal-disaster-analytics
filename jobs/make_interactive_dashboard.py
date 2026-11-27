@@ -162,37 +162,33 @@ def fig_monthly(inputs):
         )
 
     fig = go.Figure(data=traces)
-    buttons = []
-    for index, (column, label, _) in enumerate(
-        [("total", "Total", None), ("landslide", "Landslide", None), ("flood", "Flood", None)]
-    ):
-        buttons.append(
-            {
-                "label": label,
-                "method": "update",
-                "args": [
-                    {"visible": [i == index for i in range(3)]},
-                    {"title": f"Event bulanan: {label} (2011-2019)"},
-                ],
-            }
-        )
+    buttons = [
+        {
+            "label": label,
+            "method": "update",
+            "args": [{"visible": [i == index for i in range(3)]}],
+        }
+        for index, label in enumerate(["Total", "Landslide", "Flood"])
+    ]
     fig.update_layout(
-        title="Apa yang terjadi? Event bulanan, 2011-2019",
         xaxis_title="Bulan",
         yaxis_title="Jumlah event unik",
         template="plotly_white",
         height=420,
-        margin={"l": 50, "r": 20, "t": 80, "b": 40},
+        margin={"l": 50, "r": 20, "t": 58, "b": 40},
+        showlegend=False,
         updatemenus=[
             {
                 "buttons": buttons,
-                "direction": "down",
+                "direction": "right",
                 "showactive": True,
                 "x": 0.0,
-                "y": 1.22,
+                "y": 1.02,
+                "xanchor": "left",
+                "yanchor": "bottom",
+                "pad": {"t": 0},
             }
         ],
-        legend={"orientation": "h", "y": 1.08},
     )
     return fig
 
@@ -272,31 +268,30 @@ def fig_choropleth(inputs):
 
     buttons = []
     for year in [None] + YEARS:
-        label = "Total 2011-2019" if year is None else str(year)
+        label = "Total" if year is None else str(year)
         buttons.append(
             {
                 "label": label,
                 "method": "update",
-                "args": [
-                    {"z": values_for(year)},
-                    {"title": f"Di mana event terkonsentrasi? {label}"},
-                ],
+                "args": [{"z": values_for(year)}],
             }
         )
 
     fig.update_geos(fitbounds="locations", visible=False)
     fig.update_layout(
-        title="Di mana event terkonsentrasi? Total 2011-2019",
         template="plotly_white",
         height=620,
-        margin={"l": 10, "r": 10, "t": 80, "b": 10},
+        margin={"l": 10, "r": 10, "t": 58, "b": 10},
         updatemenus=[
             {
                 "buttons": buttons,
-                "direction": "down",
+                "direction": "right",
                 "showactive": True,
                 "x": 0.0,
-                "y": 1.12,
+                "y": 1.02,
+                "xanchor": "left",
+                "yanchor": "bottom",
+                "pad": {"t": 0},
             }
         ],
     )
@@ -581,9 +576,9 @@ def main():
     table = fig_table(inputs)
 
     figures = [
-        ("Ringkasan bulanan dan tahunan", monthly),
+        ("Apa yang terjadi? Event bulanan, 2011-2019", monthly),
         ("Komposisi tahunan", annual),
-        ("Peta interaktif per district", choropleth),
+        ("Di mana event terkonsentrasi? Peta event per district", choropleth),
         ("Heatmap tahun-bulan", heatmap),
         ("District teratas", top_districts),
         ("Forecast ilustratif 2020", forecast),
