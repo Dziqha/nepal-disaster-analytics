@@ -224,3 +224,27 @@ def test_volume_generation_metadata():
         assert entry["base_rows"] == 210197
         assert entry["rows"] == entry["base_rows"] * entry["scale"]
         assert entry["columns"] == entry["base_columns"] + 1
+
+
+def test_demo_summary_artifact():
+    """Ringkasan demo harus memuat angka inti yang dipakai saat presentasi."""
+    path = Path("/workspace/output/demo_summary.md")
+    if not path.exists():
+        pytest.skip("demo_summary.md belum ada; jalankan 22_demo.sh")
+
+    text = path.read_text(encoding="utf-8")
+    for heading in (
+        "## 1. Dataset",
+        "## 2. Pemrosesan Data",
+        "## 4. Temuan",
+        "## 5. Kesimpulan",
+    ):
+        assert heading in text, f"bagian {heading} hilang dari ringkasan demo"
+
+    # Angka inti tidak boleh berubah, dalam format ribuan Indonesia.
+    for number in ("210.197", "40.716", "2.365", "17,2"):
+        assert number in text, f"angka {number} tidak muncul di ringkasan demo"
+
+    # Bukti dedup: baris positif -> kejadian unik.
+    assert "40.716 baris positif" in text
+    assert "2.365 kejadian" in text

@@ -5,6 +5,7 @@ __pycache__/
 output/logs/*
 output/analytics/
 output/evidence/
+output/demo_summary.md
 *.log
 *.tmp
 .DS_Store

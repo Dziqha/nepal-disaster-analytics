@@ -289,7 +289,13 @@ Inti pemrosesan: **40.716 baris positif = 2.365 kejadian nyata**, rata-rata 17,2
 2. Musiman sangat kuat: 91,97% event terjadi Juni-September.
 3. Asosiasi suhu menipu tanpa deseasonalisasi: Pearson mentah 0,44 → -0,16 setelah musim dikeluarkan.
 
-Live demo: `docs/demo-script.md`.
+Live demo satu perintah, ±38 detik:
+
+```bash
+./scripts/22_demo.sh --start --open
+```
+
+Script mencetak tujuh bagian bukti berurutan dan menulis ringkasan temuan + kesimpulan ke `output/demo_summary.md`. Naskah yang diucapkan per bagian ada di `docs/demo-script.md`.
 
 ## Slide 20 - Penutup
 

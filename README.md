@@ -82,6 +82,7 @@ Pipeline utama:
 Perintah operasional:
 
 ```bash
+./scripts/22_demo.sh --start --open   # demo satu perintah, menulis output/demo_summary.md
 ./scripts/07_status.sh
 ./scripts/06_stop_cluster.sh
 ```
@@ -144,7 +145,7 @@ Karakteristik data:
 - Validasi join batas dan event dihasilkan di `output/analytics/district_map_validation.json`, `advanced_figures_validation.json`, dan `dashboard_validation.json` (tidak di-commit).
 - Bukti HDFS, Iceberg, pytest, peta, figure lanjutan, forecast, dan dashboard dihasilkan di `output/evidence/` (tidak di-commit).
 - Materi presentasi ada di `docs/presentation.md` (20 slide).
-- Panduan live demo (persiapan, alur 7-8 menit, antisipasi pertanyaan) ada di `docs/demo-script.md`.
+- Panduan live demo ada di `docs/demo-script.md`; jalankan `./scripts/22_demo.sh --start --open` (satu perintah, ±38 detik, menulis `output/demo_summary.md`).
 - Pemilihan dataset dan kesesuaian kriteria ada di `docs/dataset-selection.md`.
 - Seluruh 16 pengujian pipeline lulus.
 

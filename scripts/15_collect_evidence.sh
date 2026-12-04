@@ -152,4 +152,8 @@ else
   printf 'volume_table_included=no\n'
 fi
 
+if [ -f "${PROJECT_ROOT}/output/demo_summary.md" ]; then
+  cp "${PROJECT_ROOT}/output/demo_summary.md" "${EVIDENCE_DIR}/demo_summary.md"
+fi
+
 printf 'evidence_written=%s\n' "${EVIDENCE_DIR}"
