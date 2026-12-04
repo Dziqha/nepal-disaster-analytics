@@ -32,6 +32,22 @@ CSV lokal
 
 `raw_events` mempertahankan seluruh baris mentah untuk audit. `curated_events` adalah grain event unik dan menjadi dasar analitik. Pemisahan ini mencegah angka baris mentah disalahartikan sebagai jumlah kejadian.
 
+## Jalur Simulasi Volume
+
+Simulasi volume berjalan sebagai jalur terpisah dan tidak menyentuh tabel analitik:
+
+```text
+CSV asli (210.197 baris)
+  -> generate_volume.py --scale N
+  -> data/raw/volume/nepal_disaster_Nx.csv (+ kolom replica_id)
+  -> /data/raw/volume/ (HDFS)
+  -> iceberg.nepal.raw_events_volume (partisi scale + years(event_date))
+  -> benchmark_volume.py (waktu scan, ingest, ukuran, verifikasi dedup)
+  -> output/analytics/volume_benchmark.json
+```
+
+Tabel `raw_events_volume` sengaja terpisah dari `raw_events` agar `ingest_raw.py` yang mengunci `EXPECTED_ROWS = 210197` tidak pernah gagal dan angka di `docs/results.md` tetap sah. Partisi memakai `scale` **dan** `years(event_date)`; tanpa partisi `scale`, ingest 10x akan menimpa partisi tahun milik 1x. Detail metode dan hasil ada di `docs/volume-scaling.md`.
+
 ## Peta dan Figure Lanjutan
 
 Agregasi district, tahun-bulan, district-tahun, dan district aktif dibuat oleh Spark. GeoJSON batas district dan provinsi disimpan di `data/external/` dan tidak diunggah ke HDFS karena hanya dipakai untuk visualisasi. Job `jobs/make_district_map.py` mencocokkan 77 district, memvalidasi jumlah event, lalu membuat peta dengan `matplotlib` tanpa dependensi GeoPandas.

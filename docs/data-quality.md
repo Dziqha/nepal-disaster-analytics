@@ -30,6 +30,29 @@
 5. **Tidak ada koordinat.** Dataset tidak memiliki latitude/longitude; peta titik tidak boleh dibuat tanpa data eksternal.
 6. **Duplikasi harus ditangani sebelum analitik.** Deduplikasi memakai `(event_date, district, event_type)`, dengan `raw_row_count` sebagai metadata asal.
 
+## Pemenuhan Kriteria Atribut
+
+Kriteria tugas meminta minimal 5 atribut. Dataset memiliki **12 atribut**:
+
+| # | Kolom | Tipe | Status |
+|---:|---|---|---|
+| 1 | `T2M` | numerik | Bervariasi (4.081 nilai unik) |
+| 2 | `precipitation` | numerik | Konstan nol |
+| 3 | `date` | tanggal | Bervariasi (13.879 tanggal unik) |
+| 4 | `district` | kategorikal | Bervariasi (78 nilai, 77 district + `No Event`) |
+| 5 | `event_type` | kategorikal | Bervariasi (3 nilai) |
+| 6 | `event_occurred` | biner | Bervariasi (0/1) |
+| 7 | `landslide_occurred` | biner | Bervariasi (0/1) |
+| 8 | `flood_occurred` | biner | Bervariasi (0/1) |
+| 9 | `rainfall_3day_sum` | numerik | Konstan nol |
+| 10 | `rainfall_7day_sum` | numerik | Konstan nol |
+| 11 | `rainfall_30day_sum` | numerik | Konstan nol |
+| 12 | `temp_7day_avg` | numerik | Bervariasi (50.292 nilai unik) |
+
+Dari 12 atribut, **8 bervariasi** dan 4 konstan nol. Jumlah atribut tetap 12 meskipun 4 di antaranya tidak informatif; kriteria minimal 5 atribut terpenuhi dengan margin lebar. Kolom curah hujan tetap dipertahankan sebagai bukti audit bahwa sumber memang tidak menyediakan nilai hujan, bukan dihapus agar terlihat lebih rapi.
+
+Tabel dataset juga memenuhi kriteria format: **tabular/semi-terstruktur** (CSV dengan header, satu baris per observasi, tipe kolom konsisten).
+
 ## Batas Analitik
 
 Analitik yang dapat dipertanggungjawabkan:

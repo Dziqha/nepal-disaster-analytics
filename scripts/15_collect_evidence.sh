@@ -119,4 +119,37 @@ podman exec nepal-spark spark-sql -e \
 cp "${PROJECT_ROOT}/output/logs/pytest.log" "${EVIDENCE_DIR}/pytest.log"
 cp "${PROJECT_ROOT}/output/analytics/summary.json" "${EVIDENCE_DIR}/summary.json"
 
+# Artefak simulasi volume hanya disalin jika memang pernah dijalankan.
+if [ -f "${PROJECT_ROOT}/output/analytics/volume_benchmark.json" ]; then
+  cp "${PROJECT_ROOT}/output/analytics/volume_benchmark.json" \
+    "${EVIDENCE_DIR}/volume_benchmark.json"
+fi
+
+if [ -f "${PROJECT_ROOT}/output/analytics/volume_generation.json" ]; then
+  cp "${PROJECT_ROOT}/output/analytics/volume_generation.json" \
+    "${EVIDENCE_DIR}/volume_generation.json"
+fi
+
+for logfile in \
+  benchmark_volume.log \
+  generate_volume_1x.log \
+  generate_volume_10x.log \
+  generate_volume_100x.log \
+  ingest_volume_1x.log \
+  ingest_volume_10x.log \
+  ingest_volume_100x.log \
+  create_volume_table.log; do
+  if [ -f "${PROJECT_ROOT}/output/logs/${logfile}" ]; then
+    cp "${PROJECT_ROOT}/output/logs/${logfile}" "${EVIDENCE_DIR}/${logfile}"
+  fi
+done
+
+if podman exec nepal-spark spark-sql -e \
+  "SELECT 'raw_events' AS table_name, COUNT(*) AS row_count FROM iceberg.nepal.raw_events UNION ALL SELECT 'curated_events', COUNT(*) FROM iceberg.nepal.curated_events UNION ALL SELECT 'raw_events_volume', COUNT(*) FROM iceberg.nepal.raw_events_volume;" \
+  > "${EVIDENCE_DIR}/iceberg_counts_with_volume.txt" 2>/dev/null; then
+  printf 'volume_table_included=yes\n'
+else
+  printf 'volume_table_included=no\n'
+fi
+
 printf 'evidence_written=%s\n' "${EVIDENCE_DIR}"

@@ -5,6 +5,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "${SCRIPT_DIR}/../env.sh"
 
 STOP_CLUSTER=0
+WITH_VOLUME=0
+VOLUME_SCALES=()
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -12,10 +14,25 @@ while [ "$#" -gt 0 ]; do
       STOP_CLUSTER=1
       shift
       ;;
+    --with-volume)
+      WITH_VOLUME=1
+      shift
+      ;;
+    --volume-scales)
+      shift
+      while [ "$#" -gt 0 ] && [[ "$1" =~ ^[0-9]+$ ]]; do
+        VOLUME_SCALES+=("$1")
+        shift
+      done
+      WITH_VOLUME=1
+      ;;
     -h|--help)
-      printf 'Usage: %s [--stop]\n' "$0"
-      printf 'Menjalankan pipeline dari persiapan data sampai figure lanjutan, forecast, dashboard, dan bukti eksekusi.\n'
-      printf '  --stop  hentikan cluster setelah pipeline selesai\n'
+      printf 'Usage: %s [--stop] [--with-volume [--volume-scales 1 10 100]]\n' "$0"
+      printf 'Menjalankan pipeline dari persiapan data sampai figure lanjutan, forecast,\n'
+      printf 'dashboard, dan bukti eksekusi.\n'
+      printf '  --stop           hentikan cluster setelah pipeline selesai\n'
+      printf '  --with-volume    jalankan juga simulasi volume (1x, 10x, 100x)\n'
+      printf '  --volume-scales  pilih skala tertentu, mis. --volume-scales 10 100\n'
       exit 0
       ;;
     *)
@@ -32,6 +49,23 @@ fi
 
 if ! command -v podman-compose >/dev/null 2>&1; then
   printf 'ERROR: podman-compose tidak ditemukan.\n' >&2
+  exit 1
+fi
+
+# run_all.sh tidak pernah membangun image. Beri pesan jelas alih-alih error
+# HDFS yang menyesatkan ketika image belum ada.
+missing_images=()
+for image in "$HADOOP_IMAGE" "$SPARK_IMAGE"; do
+  if ! podman image exists "$image"; then
+    missing_images+=("$image")
+  fi
+done
+if [ "${#missing_images[@]}" -gt 0 ]; then
+  printf 'ERROR: image belum tersedia:\n' >&2
+  for image in "${missing_images[@]}"; do
+    printf '  - %s\n' "$image" >&2
+  done
+  printf 'Jalankan scripts/03_build_images.sh terlebih dahulu.\n' >&2
   exit 1
 fi
 
@@ -61,6 +95,16 @@ run_step "Buat peta district" "17_make_map.sh"
 run_step "Buat figure lanjutan" "18_make_advanced_figures.sh"
 run_step "Forecast ilustratif" "19_run_forecast.sh"
 run_step "Dashboard interaktif" "20_make_interactive_dashboard.sh"
+
+if [ "$WITH_VOLUME" -eq 1 ]; then
+  printf '\n== Simulasi volume ==\n'
+  if [ "${#VOLUME_SCALES[@]}" -gt 0 ]; then
+    "${SCRIPT_DIR}/21_benchmark_volume.sh" "${VOLUME_SCALES[@]}"
+  else
+    "${SCRIPT_DIR}/21_benchmark_volume.sh"
+  fi
+fi
+
 run_step "Test pipeline" "14_run_tests.sh"
 run_step "Kumpulkan bukti" "15_collect_evidence.sh"
 

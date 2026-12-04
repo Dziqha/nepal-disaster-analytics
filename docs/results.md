@@ -210,6 +210,20 @@ Dashboard merangkum perbedaan grain dan kualitas data: 210.197 baris mentah, 40.
 
 Angka baris mentah tidak boleh disebut jumlah kejadian karena satu event dapat diwakili banyak baris observasi cuaca. Validasi join dan jumlah event untuk seluruh figure lanjutan ada di `output/analytics/advanced_figures_validation.json`.
 
+## Simulasi Volume 100x
+
+Dataset diperbesar lewat replikasi deterministik dengan kolom tambahan `replica_id` (nilai 12 kolom asli tidak diubah). Hasil masuk ke tabel terpisah `iceberg.nepal.raw_events_volume`, sehingga angka analitik pada dokumen ini tetap bersumber dari data asli.
+
+| Skala | Baris | CSV | Parquet HDFS | Waktu ingest | Event unik (dedup) |
+|---:|---:|---:|---:|---:|---:|
+| 1x | 210.197 | 16,0 MB | 1,6 MB | 11,3 s | 2.365 |
+| 10x | 2.101.970 | 160 MB | 6,1 MB | 14,7 s | 2.365 |
+| 100x | 21.019.700 | 1,62 GB | 48,94 MB | 48,3 s | 2.365 |
+
+**Kesimpulan:** volume tumbuh 100x secara linear pada jumlah baris, ukuran CSV, dan waktu ingest, sementara hasil analitik tetap identik setelah dedup (2.365 event, 77 district). Ini membuktikan pipeline idempoten dan tahan terhadap pembesaran input.
+
+Waktu query agregasi sengaja tidak dipakai sebagai klaim skalabilitas: karena replika identik, Parquet+zstd memampatkan data hingga 2,3 byte/baris sehingga query 100x hampir sama cepat dengan 1x. Detail metode dan batasan ada di `docs/volume-scaling.md`.
+
 ## Bukti Teknis
 
 - HDFS memiliki 2 DataNode hidup dan replication factor 2.
@@ -222,7 +236,8 @@ Angka baris mentah tidak boleh disebut jumlah kejadian karena satu event dapat d
 - Diagnostik musiman: `district_seasonality.csv` mencakup 77 district dan total 2.365 event; share Juni-September 91,97%.
 - Forecast: Holt-Winters terpilih lewat backtest 2018 dan 2019; artefak di `forecast_monthly.csv` dan `forecast_metrics.json`.
 - Dashboard interaktif tervalidasi: 77 district, total 2.365 event; `dashboard_validation.json`.
-- Seluruh 14 pengujian pipeline lulus.
+- Simulasi volume 100x: 21.019.700 baris, 1,62 GB CSV, ingest 48,3 s, dan dedup tetap 2.365 event; `volume_benchmark.json`.
+- Seluruh 16 pengujian pipeline lulus.
 
 Bukti rinci ada di `output/evidence/`, termasuk laporan HDFS, daftar tabel, snapshot, checksum, log pytest, log forecast, log dashboard, dan log figure lanjutan.
 

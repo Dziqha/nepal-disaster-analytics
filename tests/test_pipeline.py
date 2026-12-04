@@ -174,3 +174,53 @@ def test_dashboard_html_artifact():
     validation = json.loads(validation_path.read_text(encoding="utf-8"))
     assert validation["checks"]["district_count"] == 77
     assert validation["checks"]["sum_total"] == 2365
+
+
+def test_volume_benchmark_artifact():
+    """Volume scaling hanya diuji jika benchmark pernah dijalankan."""
+    path = ANALYTICS_DIR / "volume_benchmark.json"
+    if not path.exists():
+        pytest.skip("volume_benchmark.json belum ada; jalankan 21_benchmark_volume.sh")
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["scales"], "volume_benchmark.json tidak berisi skala"
+
+    base_rows = 210197
+    base_positive = 40716
+    for entry in payload["scales"]:
+        scale = entry["scale"]
+        assert entry["rows"] == base_rows * scale, (
+            f"skala {scale}: {entry['rows']} baris, seharusnya {base_rows * scale}"
+        )
+        # Replika utuh: baris positif juga ikut berlipat.
+        assert entry["positive_rows"] == base_positive * scale, (
+            f"skala {scale}: {entry['positive_rows']} baris positif, "
+            f"seharusnya {base_positive * scale}"
+        )
+        # Bukti inti: dedup tetap 2.365 event pada skala berapa pun.
+        assert entry["deduped_events"] == 2365, (
+            f"skala {scale}: dedup {entry['deduped_events']} event, seharusnya 2365"
+        )
+        assert entry["districts"] == 77
+
+    scales = [entry["scale"] for entry in payload["scales"]]
+    # Kriteria tugas: bukti harus mencakup baseline dan pembesaran 100x.
+    assert scales == sorted(scales), f"skala tidak terurut: {scales}"
+    assert scales[0] == 1, f"skala 1x (baseline) hilang; hanya ada {scales}"
+    assert 100 in scales, f"skala 100x tidak ada; hanya ada {scales}"
+
+
+def test_volume_generation_metadata():
+    """Metadata generator: jumlah baris = baris asli x skala."""
+    path = ANALYTICS_DIR / "volume_generation.json"
+    if not path.exists():
+        pytest.skip("volume_generation.json belum ada; jalankan 21_benchmark_volume.sh")
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    assert payload["base_source_sha256"] == (
+        "a7d4ac25da906c372f93ce75be57d830bfb2003a7eadfcc4be7d274dd0015b5a"
+    )
+    for entry in payload["scales"]:
+        assert entry["base_rows"] == 210197
+        assert entry["rows"] == entry["base_rows"] * entry["scale"]
+        assert entry["columns"] == entry["base_columns"] + 1

@@ -40,6 +40,14 @@ Wrapper akan menyiapkan salinan data, menyalakan cluster bila perlu, menjalankan
 
 Wrapper tidak pernah menjalankan `04_format_hdfs.sh`. Jika NameNode belum diformat, wrapper berhenti dan meminta format satu kali.
 
+Untuk ikut menjalankan simulasi volume 1x/10x/100x (menambah ~2-3 menit dan ~60 MB di HDFS):
+
+```bash
+./scripts/run_all.sh --with-volume
+```
+
+Simulasi volume memakai tabel terpisah `raw_events_volume` dan tidak mengubah angka analitik. Detail ada di `docs/volume-scaling.md`.
+
 ## Urutan Manual
 
 Persiapan awal dan pembuatan image:
@@ -86,7 +94,7 @@ Perintah operasional:
 containers/        image dan konfigurasi Hadoop/Spark
 data/raw/          salinan dataset (dibuat script; tidak di-commit)
 data/external/     metadata sumber dan GeoJSON (GeoJSON diunduh script; tidak di-commit)
-docs/              arsitektur, kualitas data, metode analitik, hasil, dan materi presentasi
+docs/              arsitektur, kualitas data, metode analitik, hasil, simulasi volume, dan materi presentasi
 jobs/              job PySpark ingestion, curated, analitik, diagnostik, forecast, peta, figure lanjutan, dan dashboard interaktif
 scripts/           otomasi pemeriksaan, build, HDFS, pipeline, peta, figure, forecast, dashboard, dan verifikasi
 sql/               DDL Iceberg
@@ -132,10 +140,12 @@ Karakteristik data:
 - Peta Landslide/Flood ada di `output/figures/district_event_map_by_type.png`.
 - 11 figure lanjutan mencakup heatmap tahun-bulan, heatmap district-tahun, Pareto, scatter, seri peta tahunan, peta provinsi, peta dominasi, peta share, district aktif, konsentrasi musiman, dan dashboard kualitas. Figure di `output/figures/` di-commit untuk dokumentasi.
 - Dashboard interaktif Plotly satu file ada di `output/figures/interactive_dashboard.html` (dapat dibuka offline tanpa server).
+- Simulasi volume 100x: 21.019.700 baris (1,62 GB CSV), ingest 48,3 s, dan dedup tetap 2.365 event. Metode dan batasan ada di `docs/volume-scaling.md`.
 - Validasi join batas dan event dihasilkan di `output/analytics/district_map_validation.json`, `advanced_figures_validation.json`, dan `dashboard_validation.json` (tidak di-commit).
 - Bukti HDFS, Iceberg, pytest, peta, figure lanjutan, forecast, dan dashboard dihasilkan di `output/evidence/` (tidak di-commit).
-- Materi presentasi ada di `docs/presentation.md`.
-- Seluruh 14 pengujian pipeline lulus.
+- Materi presentasi ada di `docs/presentation.md` (19 slide).
+- Pemilihan dataset dan kesesuaian kriteria ada di `docs/dataset-selection.md`.
+- Seluruh 16 pengujian pipeline lulus.
 
 ## Lisensi dan Atribusi
 

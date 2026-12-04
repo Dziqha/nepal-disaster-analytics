@@ -90,7 +90,8 @@ Catatan: baris mentah bukan jumlah kejadian. Satu event dapat muncul puluhan kal
 7. `make_advanced_figures.py`: render 11 figure lanjutan dan validasi join district/provinsi.
 8. `run_forecast.py`: Holt-Winters + baseline, backtest, dan forecast ilustratif.
 9. `make_interactive_dashboard.py`: rakit dashboard Plotly satu file.
-10. `pytest`: validasi jumlah, duplikasi, tipe, rentang tanggal, diagnostik, forecast, dan snapshot.
+10. `generate_volume.py` + `ingest_volume.py` + `benchmark_volume.py` (opsional, `--with-volume`): replikasi 1x/10x/100x ke tabel terpisah.
+11. `pytest`: validasi jumlah, duplikasi, tipe, rentang tanggal, diagnostik, forecast, snapshot, dan volume.
 
 ## Slide 7 - Desain Tabel Iceberg
 
@@ -105,7 +106,14 @@ Catatan: baris mentah bukan jumlah kejadian. Satu event dapat muncul puluhan kal
 - Kolom: `landslide_occurred`, `flood_occurred`, `raw_row_count`, `ingested_at`.
 - Menyimpan 2.365 event unik.
 
-Keduanya memakai `format-version=2`, Parquet, dan partisi `years(event_date)`.
+**raw_events_volume** (hanya saat `--with-volume`)
+
+- 12 kolom asli + `replica_id`, `scale`, `source_file`, `ingested_at`.
+- Partisi `scale` + `years(event_date)`; menyimpan 1x, 10x, dan 100x sekaligus.
+- Terpisah agar tabel analitik tidak berubah.
+
+Ketiganya memakai `format-version=2` dan Parquet; tabel analitik dipartisi
+`years(event_date)`, tabel volume dipartisi `scale` + `years(event_date)`.
 
 ## Slide 8 - Hasil Komposisi dan Tahun
 
@@ -206,18 +214,33 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Memuat peta per district, heatmap, forecast, dan tabel 20 district.
 - Tidak menambah klaim; meringkas analitik dan batas interpretasi yang sama.
 
-## Slide 16 - Validasi dan Bukti
+## Slide 16 - Simulasi Volume 100x
+
+- Dataset diperbesar lewat replikasi deterministik + kolom `replica_id`; 12 kolom asli tidak diubah.
+- Tabel terpisah `iceberg.nepal.raw_events_volume` agar angka analitik asli tetap sah.
+
+| Skala | Baris | CSV | Parquet | Ingest | Event unik |
+|---:|---:|---:|---:|---:|---:|
+| 1x | 210.197 | 16 MB | 1,64 MB | 11,4 s | 2.365 |
+| 10x | 2.101.970 | 160 MB | 6,10 MB | 14,2 s | 2.365 |
+| 100x | 21.019.700 | 1,62 GB | 48,94 MB | 48,3 s | 2.365 |
+
+- Volume dan waktu ingest tumbuh sesuai skala; **hasil analitik tetap identik** setelah dedup.
+- Waktu query relatif datar karena replika identik dikompresi sangat baik — bukti efisiensi, bukan kegagalan.
+- Detail metode dan batasan: `docs/volume-scaling.md`.
+
+## Slide 17 - Validasi dan Bukti
 
 - `hdfs fsck /warehouse/nepal`: HEALTHY, 100% minimally replicated, replication 2.
-- `SHOW TABLES IN iceberg.nepal`: `raw_events`, `curated_events`.
-- Snapshot Iceberg tersedia untuk kedua tabel.
+- `SHOW TABLES IN iceberg.nepal`: `raw_events`, `curated_events`, `raw_events_volume`.
+- Snapshot Iceberg tersedia untuk tabel inti.
 - Peta dan figure lanjutan memakai 77/77 district, 7/7 provinsi, dan total 2.365 event.
 - Diagnostik: `district_seasonality.csv` 77 district, total 2.365 event.
 - Forecast dan dashboard lolos validasi (`forecast_metrics.json`, `dashboard_validation.json`).
-- 14 pengujian pipeline lulus.
+- 16 pengujian pipeline lulus.
 - Bukti: `output/evidence/`, `output/analytics/`, `output/figures/`.
 
-## Slide 17 - Batasan dan Kesimpulan
+## Slide 18 - Batasan dan Kesimpulan
 
 **Kesimpulan**
 
@@ -225,6 +248,7 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Data mentah dan data curated dipisahkan secara jelas.
 - Analitik mencakup deskriptif, spasial, diagnostik, dan prediktif ilustratif.
 - Peta choropleth, 11 figure lanjutan, dan dashboard interaktif berhasil dibuat.
+- Volume tersimulasi hingga 100x (21 juta baris) tanpa mengubah hasil analitik.
 
 **Batasan**
 
@@ -234,8 +258,9 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Tidak ada peta titik karena tidak ada koordinat.
 - Batas district dan provinsi berasal dari LocalBoundaries yang diturunkan dari local level, bukan survei resmi.
 - Multi-node adalah multi-container pada satu host.
+- Replika volume adalah data sintetis; pertumbuhan query teredam kompresi.
 
-## Slide 18 - Demo dan Penutup
+## Slide 19 - Demo dan Penutup
 
 Demo satu perintah:
 
