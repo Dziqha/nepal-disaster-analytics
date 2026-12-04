@@ -239,6 +239,7 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Forecast dan dashboard lolos validasi (`forecast_metrics.json`, `dashboard_validation.json`).
 - 16 pengujian pipeline lulus.
 - Bukti: `output/evidence/`, `output/analytics/`, `output/figures/`.
+- Panduan demo terperinci: `docs/demo-script.md`.
 
 ## Slide 18 - Batasan dan Kesimpulan
 
@@ -260,18 +261,42 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Multi-node adalah multi-container pada satu host.
 - Replika volume adalah data sintetis; pertumbuhan query teredam kompresi.
 
-## Slide 19 - Demo dan Penutup
+## Slide 19 - Demonstrasi Eksperimen
 
-Demo satu perintah:
+**Jalannya eksperimen (penekanan pada pemrosesan data)**
+
+| Tahap | Proses | Baris | Bukti |
+|---|---|---:|---|
+| 1 | CSV masuk HDFS, checksum diverifikasi | 210.197 | `hdfs fsck`, `Live_repl=2` |
+| 2 | Spark parsing tanggal + metadata → `raw_events` | 210.197 | Iceberg snapshot |
+| 3 | Filter `event_occurred=1` | 40.716 | query live |
+| 4 | Dedup grain `(event_date, district, event_type)` → `curated_events` | **2.365** | query live |
+| 5 | Replikasi 1x/10x/100x → `raw_events_volume` | 23.331.867 | partisi `scale=` |
+
+Inti pemrosesan: **40.716 baris positif = 2.365 kejadian nyata**, rata-rata 17,2 baris per kejadian. Tanpa dedup, setiap angka analitik membengkak 17 kali.
+
+**Hasil eksperimen**
+
+| Skala | Baris | CSV | Parquet | Ingest | Event unik |
+|---:|---:|---:|---:|---:|---:|
+| 1x | 210.197 | 16 MB | 1,64 MB | 11,4 s | 2.365 |
+| 10x | 2.101.970 | 160 MB | 6,10 MB | 14,2 s | 2.365 |
+| 100x | 21.019.700 | 1,62 GB | 48,94 MB | 48,3 s | 2.365 |
+
+**Temuan**
+
+1. Dedup adalah pekerjaan utama: 17,2 baris per kejadian.
+2. Musiman sangat kuat: 91,97% event terjadi Juni-September.
+3. Asosiasi suhu menipu tanpa deseasonalisasi: Pearson mentah 0,44 → -0,16 setelah musim dikeluarkan.
+
+Live demo: `docs/demo-script.md`.
+
+## Slide 20 - Penutup
+
+Satu perintah untuk mereproduksi seluruh pipeline:
 
 ```bash
-./scripts/run_all.sh
-```
-
-Opsional, hentikan cluster setelah selesai:
-
-```bash
-./scripts/run_all.sh --stop
+./scripts/run_all.sh --with-volume
 ```
 
 Terima kasih.

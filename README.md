@@ -143,7 +143,8 @@ Karakteristik data:
 - Simulasi volume 100x: 21.019.700 baris (1,62 GB CSV), ingest 48,3 s, dan dedup tetap 2.365 event. Metode dan batasan ada di `docs/volume-scaling.md`.
 - Validasi join batas dan event dihasilkan di `output/analytics/district_map_validation.json`, `advanced_figures_validation.json`, dan `dashboard_validation.json` (tidak di-commit).
 - Bukti HDFS, Iceberg, pytest, peta, figure lanjutan, forecast, dan dashboard dihasilkan di `output/evidence/` (tidak di-commit).
-- Materi presentasi ada di `docs/presentation.md` (19 slide).
+- Materi presentasi ada di `docs/presentation.md` (20 slide).
+- Panduan live demo (persiapan, alur 7-8 menit, antisipasi pertanyaan) ada di `docs/demo-script.md`.
 - Pemilihan dataset dan kesesuaian kriteria ada di `docs/dataset-selection.md`.
 - Seluruh 16 pengujian pipeline lulus.
 
