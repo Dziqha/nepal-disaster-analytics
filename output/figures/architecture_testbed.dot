@@ -1,0 +1,45 @@
+digraph testbed {
+  graph [rankdir=TB, fontname="DejaVu Sans", fontsize=12, nodesep=0.55,
+         ranksep=0.48, pad=0.26, bgcolor="#ffffff", compound=true];
+  node  [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=10,
+         penwidth=1.2, color="#4a5568", fillcolor="#ffffff", margin="0.18,0.10"];
+  edge  [fontname="DejaVu Sans", fontsize=9, color="#4a5568", arrowsize=0.7,
+         penwidth=1.1];
+
+  subgraph cluster_host {
+    label=<<b>HOST TUNGGAL</b><br align="center"/>
+            <font point-size="10">AMD Ryzen 5 5600H with Radeon Graphics<br align="center"/>
+            6 inti / 12 thread &middot; RAM 15 GB<br align="center"/>
+            CachyOS &middot; kernel 7.3.7-2-cachyos</font>>;
+    fontsize=12; fontcolor="1F3864"; color="1F3864"; penwidth=1.6;
+    style="rounded,dashed"; margin=22;
+
+    subgraph cluster_net {
+      label=<<b>Jaringan Podman bridge</b> &nbsp; nepal-net &middot; 10.89.0.0/24>;
+      fontsize=10; fontcolor="#4a5568"; color="#8c9bab";
+      style="rounded,filled"; fillcolor="#f8fafc"; margin=20;
+
+      spark [label=<<b>nepal-spark</b><br/>Spark 3.5.9 &middot; Iceberg 1.10.2<br/>
+                    <font point-size="9">UI :4040 &nbsp;&middot;&nbsp; master local[4]</font><br/>
+                    <font point-size="9" color="#4a5568">SQL &amp; job PySpark</font>>,
+             fillcolor="#e8f0e4"];
+
+      namenode [label=<<b>nepal-namenode</b><br/>NameNode HDFS 3.3.6<br/>
+                       <font point-size="9">RPC :9000 &nbsp;&middot;&nbsp; UI :9870</font><br/>
+                       <font point-size="9" color="#4a5568">menyimpan metadata blok</font>>,
+                fillcolor="#dce6f1"];
+
+      datanode1 [label=<<b>nepal-datanode1</b><br/>DataNode &middot; UI :9864<br/>
+                        <font point-size="9" color="#4a5568">blok + replika</font>>];
+
+      datanode2 [label=<<b>nepal-datanode2</b><br/>DataNode &middot; UI :9865<br/>
+                        <font point-size="9" color="#4a5568">blok + replika</font>>];
+    }
+  }
+
+  spark -> namenode [label="  baca/tulis data
+  RPC 9000", dir=both,
+                     color="#2f6f9f", fontcolor="#2f6f9f", penwidth=1.5];
+  namenode -> datanode1 [label="  heartbeat", style=dashed];
+  namenode -> datanode2 [style=dashed];
+}

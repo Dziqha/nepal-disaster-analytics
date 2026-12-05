@@ -237,7 +237,7 @@ Waktu query agregasi sengaja tidak dipakai sebagai klaim skalabilitas: karena re
 - Forecast: Holt-Winters terpilih lewat backtest 2018 dan 2019; artefak di `forecast_monthly.csv` dan `forecast_metrics.json`.
 - Dashboard interaktif tervalidasi: 77 district, total 2.365 event; `dashboard_validation.json`.
 - Simulasi volume 100x: 21.019.700 baris, 1,62 GB CSV, ingest 48,3 s, dan dedup tetap 2.365 event; `volume_benchmark.json`.
-- Seluruh 16 pengujian pipeline lulus.
+- Seluruh 19 pengujian pipeline lulus.
 
 Bukti rinci ada di `output/evidence/`, termasuk laporan HDFS, daftar tabel, snapshot, checksum, log pytest, log forecast, log dashboard, dan log figure lanjutan.
 

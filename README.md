@@ -77,6 +77,7 @@ Pipeline utama:
 ./scripts/20_make_interactive_dashboard.sh
 ./scripts/14_run_tests.sh
 ./scripts/15_collect_evidence.sh
+./scripts/23_build_report_docx.py   # laporan Word (butuh .venv + python-docx)
 ```
 
 Perintah operasional:
@@ -95,9 +96,9 @@ Perintah operasional:
 containers/        image dan konfigurasi Hadoop/Spark
 data/raw/          salinan dataset (dibuat script; tidak di-commit)
 data/external/     metadata sumber dan GeoJSON (GeoJSON diunduh script; tidak di-commit)
-docs/              arsitektur, kualitas data, metode analitik, hasil, simulasi volume, dan materi presentasi
+docs/              arsitektur, kualitas data, metode analitik, hasil, simulasi volume, materi presentasi, dan laporan Word
 jobs/              job PySpark ingestion, curated, analitik, diagnostik, forecast, peta, figure lanjutan, dan dashboard interaktif
-scripts/           otomasi pemeriksaan, build, HDFS, pipeline, peta, figure, forecast, dashboard, dan verifikasi
+scripts/           otomasi pemeriksaan, build, HDFS, pipeline, peta, figure, forecast, dashboard, laporan, dan verifikasi
 sql/               DDL Iceberg
 tests/             pengujian integritas dan hasil
 output/            figur yang di-commit; analitik, bukti, dan log dibuat lokal
@@ -147,7 +148,8 @@ Karakteristik data:
 - Materi presentasi ada di `docs/presentation.md` (20 slide).
 - Panduan live demo ada di `docs/demo-script.md`; jalankan `./scripts/22_demo.sh --start --open` (satu perintah, ±38 detik, menulis `output/demo_summary.md`).
 - Pemilihan dataset dan kesesuaian kriteria ada di `docs/dataset-selection.md`.
-- Seluruh 16 pengujian pipeline lulus.
+- Laporan eksperimen tersedia sebagai `docs/laporan-eksperimen.docx` (Word, A4, Times New Roman 12, spasi 1,5) dan sumber teksnya `docs/laporan-eksperimen.md`. Dibangun dengan `scripts/23_build_report_docx.py`, yang membaca angka langsung dari `output/analytics/*.json` sehingga tidak ada angka yang diketik manual. Cara membangun ulang dan daftar placeholder ada di `docs/report-build.md`.
+- Seluruh 19 pengujian pipeline lulus.
 
 ## Lisensi dan Atribusi
 

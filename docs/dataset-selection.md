@@ -31,8 +31,8 @@
 | 2 | Minimal 5 atribut | Terpenuhi (12 atribut) | `docs/data-quality.md` |
 | 3 | Simulasi volume minimal 100x | Terpenuhi | `docs/volume-scaling.md`, 21.019.700 baris |
 | 4 | Pipeline pengolahan terdistribusi | Terpenuhi | HDFS 2 DataNode + Spark + Iceberg |
-| 5 | Analitik dan visualisasi | Terpenuhi | 20 figure + dashboard interaktif |
-| 6 | Bukti eksekusi | Terpenuhi | `output/evidence/`, 16 tes lulus |
+| 5 | Analitik dan visualisasi | Terpenuhi | 19 figure + dashboard interaktif |
+| 6 | Bukti eksekusi | Terpenuhi | `output/evidence/`, 19 tes lulus |
 
 ## Status terhadap Daftar Dataset Dosen
 

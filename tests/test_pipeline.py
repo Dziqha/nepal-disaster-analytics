@@ -248,3 +248,78 @@ def test_demo_summary_artifact():
     # Bukti dedup: baris positif -> kejadian unik.
     assert "40.716 baris positif" in text
     assert "2.365 kejadian" in text
+
+
+def test_report_docx_artifact():
+    """Laporan Word harus ada dan memuat angka, komponen, serta sitasi inti.
+
+    Dibaca lewat zipfile agar tidak butuh python-docx di dalam container.
+    Laporan dibuat di host oleh scripts/23_build_report_docx.py.
+    """
+    import re
+    import zipfile
+
+    path = Path("/workspace/docs/laporan-eksperimen.docx")
+    if not path.exists():
+        pytest.skip("laporan-eksperimen.docx belum ada; jalankan 23_build_report_docx.py")
+
+    with zipfile.ZipFile(path) as archive:
+        xml = archive.read("word/document.xml").decode("utf-8")
+
+    # Buang markup XML supaya pencocokan teks tidak terpotong antar-run.
+    text = re.sub(r"<[^>]+>", "", xml)
+
+    for phrase in (
+        "HDFS",
+        "Apache Iceberg",
+        "Faktor replikasi",
+        "Simulasi Volume 100×",
+        "Variabel Eksperimen",
+        "Daftar Pustaka",
+    ):
+        assert phrase in text, f"frasa '{phrase}' hilang dari laporan"
+
+    # Angka inti dalam format ribuan Indonesia.
+    for number in ("210.197", "40.716", "2.365", "21.019.700", "91,97"):
+        assert number in text, f"angka {number} tidak muncul di laporan"
+
+    # Empat container testbed harus tercatat.
+    for container in ("nepal-namenode", "nepal-datanode1", "nepal-datanode2", "nepal-spark"):
+        assert container in text, f"container {container} tidak tercatat di laporan"
+
+    # Dua belas entri pustaka [1]...[12].
+    for index in range(1, 13):
+        assert f"[{index}]" in text, f"entri pustaka [{index}] hilang"
+
+
+def test_report_citations_ordered():
+    """Sitasi IEEE harus urut sesuai kemunculan pertama dan tanpa nomor bolong."""
+    import re
+    import zipfile
+
+    path = Path("/workspace/docs/laporan-eksperimen.docx")
+    if not path.exists():
+        pytest.skip("laporan-eksperimen.docx belum ada; jalankan 23_build_report_docx.py")
+
+    with zipfile.ZipFile(path) as archive:
+        xml = archive.read("word/document.xml").decode("utf-8")
+    text = re.sub(r"<[^>]+>", "", xml)
+
+    body, _, bibliography = text.partition("Daftar Pustaka")
+    cited = re.findall(r"\[(\d+)\]", body)
+
+    # Nomor harus muncul pertama kali secara berurutan: 1, 2, 3, ...
+    seen, first_appearance = set(), []
+    for number in cited:
+        if number not in seen:
+            seen.add(number)
+            first_appearance.append(int(number))
+    assert first_appearance == list(range(1, len(first_appearance) + 1)), (
+        f"sitasi tidak urut: {first_appearance}"
+    )
+
+    # Setiap nomor yang dikutip harus ada di daftar pustaka, dan sebaliknya.
+    listed = {int(n) for n in re.findall(r"\[(\d+)\]", bibliography)}
+    assert set(first_appearance) == listed, (
+        f"dikutip {sorted(set(first_appearance))} vs terdaftar {sorted(listed)}"
+    )

@@ -1,0 +1,40 @@
+digraph dataflow {
+  graph [rankdir=TB, fontname="DejaVu Sans", fontsize=11, nodesep=0.60,
+         ranksep=0.34, pad=0.20, bgcolor="#ffffff"];
+  node  [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=9.5,
+         penwidth=1.2, color="#4a5568", fillcolor="#ffffff", margin="0.16,0.08",
+         width=3.6];
+  edge  [fontname="DejaVu Sans", fontsize=8.5, color="#4a5568", arrowsize=0.65,
+         penwidth=1.2];
+
+  csv [label=<<b>1. CSV sumber</b> &nbsp; 210.197 baris &middot; 12 kolom &middot; 15,8 MB>,
+       fillcolor="#f2f2f2"];
+
+  hdfs [label=<<b>2. HDFS</b> &nbsp; /data/raw &middot; replikasi 2 (2 DataNode)>,
+        fillcolor="#dce6f1"];
+
+  raw [label=<<b>3. iceberg.nepal.raw_events</b> &nbsp; 210.197 baris<br/>
+              <font point-size="8.5">Parquet + zstd &middot; snapshot Iceberg</font>>,
+       fillcolor="#e8f0e4"];
+
+  spark [label=<<b>4. Spark SQL</b> &nbsp; filter event_occurred=1, lalu dedup<br/>
+                <font point-size="8.5">grain (event_date, district, event_type)</font>>];
+
+  curated [label=<<b>5. iceberg.nepal.curated_events</b> &nbsp; 2.365 event unik<br/>
+                  <font point-size="8.5">dasar analitik, peta, dan dashboard</font>>,
+           fillcolor="#fff8e7", color="#d98c00"];
+
+  volume [label=<<b>Jalur uji volume</b> &nbsp; raw_events_volume<br/>
+                 <font point-size="8.5">23.331.867 baris &middot; partisi scale + tahun</font>>,
+          fillcolor="#f2f2f2", style="rounded,dashed", color="#8c9bab"];
+
+  {rank=same; raw; volume;}
+
+  csv -> hdfs -> raw -> spark -> curated;
+  raw -> volume [style=dashed, color="#8c9bab", constraint=false,
+                 label="  replikasi
+  1x/10x/100x"];
+  volume -> curated [style=dashed, color="#8c9bab", constraint=false,
+                     label="  dedup tetap
+  2.365 event"];
+}

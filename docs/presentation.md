@@ -237,7 +237,7 @@ Catatan: dataset tidak memiliki koordinat kejadian, sehingga peta titik tidak di
 - Peta dan figure lanjutan memakai 77/77 district, 7/7 provinsi, dan total 2.365 event.
 - Diagnostik: `district_seasonality.csv` 77 district, total 2.365 event.
 - Forecast dan dashboard lolos validasi (`forecast_metrics.json`, `dashboard_validation.json`).
-- 16 pengujian pipeline lulus.
+- 19 pengujian pipeline lulus.
 - Bukti: `output/evidence/`, `output/analytics/`, `output/figures/`.
 - Panduan demo terperinci: `docs/demo-script.md`.
 
